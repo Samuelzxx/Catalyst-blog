@@ -1,0 +1,164 @@
+import { nanoid } from 'nanoid'
+import bcrypt from 'bcryptjs'
+import { JsonDb } from './jsonDb.js'
+import type { User, UserRole } from './types.js'
+
+const USERS_FILE = 'users.json'
+
+export class UsersRepo {
+  private db: JsonDb
+
+  constructor(db = new JsonDb()) {
+    this.db = db
+  }
+
+  async list(): Promise<User[]> {
+    const users = await this.db.read<any[]>(USERS_FILE, [])
+    return users.map((u, idx) => {
+      const role: UserRole =
+        u?.role === 'admin' || u?.role === 'user' ? u.role : idx === 0 ? 'admin' : 'user'
+
+      const emailVerified = typeof u?.emailVerified === 'boolean' ? u.emailVerified : false
+      const emailVerifyTokenHash = typeof u?.emailVerifyTokenHash === 'string' ? u.emailVerifyTokenHash : null
+      const emailVerifyExpiresAt = typeof u?.emailVerifyExpiresAt === 'string' ? u.emailVerifyExpiresAt : null
+      const mutedUntil = typeof u?.mutedUntil === 'string' ? u.mutedUntil : null
+
+      return {
+        ...u,
+        role,
+        emailVerified,
+        emailVerifyTokenHash,
+        emailVerifyExpiresAt,
+        mutedUntil,
+      }
+    }) as User[]
+  }
+
+  async getById(id: string): Promise<User | null> {
+    const users = await this.list()
+    return users.find(u => u.id === id) ?? null
+  }
+
+  async getByAccount(account: string): Promise<User | null> {
+    const q = account.trim().toLowerCase()
+    const users = await this.list()
+    return users.find(u => u.username.toLowerCase() === q || u.email.toLowerCase() === q) ?? null
+  }
+
+  async create(input: { username: string; email: string; password: string }): Promise<User> {
+    const users = await this.list()
+    const usernameKey = input.username.trim().toLowerCase()
+    const emailKey = input.email.trim().toLowerCase()
+
+    const dupUsername = users.some(u => u.username.toLowerCase() === usernameKey)
+    if (dupUsername) throw new Error('DUPLICATE_USERNAME')
+    const dupEmail = users.some(u => u.email.toLowerCase() === emailKey)
+    if (dupEmail) throw new Error('DUPLICATE_EMAIL')
+
+    const now = new Date().toISOString()
+    const ownerUsername = (process.env.OWNER_USERNAME || '').trim().toLowerCase()
+    const ownerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase()
+
+    const isOwner =
+      (ownerUsername && usernameKey === ownerUsername) || (ownerEmail && emailKey === ownerEmail)
+
+    const role: UserRole = users.length === 0 || isOwner ? 'admin' : 'user'
+    const user: User = {
+      id: nanoid(),
+      username: input.username.trim(),
+      email: input.email.trim(),
+      passwordHash: await bcrypt.hash(input.password, 10),
+      role,
+      emailVerified: false,
+      emailVerifyTokenHash: null,
+      emailVerifyExpiresAt: null,
+      mutedUntil: null,
+      createdAt: now,
+    }
+
+    await this.db.write(USERS_FILE, [...users, user])
+    return user
+  }
+
+  async verifyPassword(user: User, password: string): Promise<boolean> {
+    return bcrypt.compare(password, user.passwordHash)
+  }
+
+  async setRole(userId: string, role: UserRole): Promise<User> {
+    const users = await this.list()
+    const idx = users.findIndex(u => u.id === userId)
+    if (idx === -1) {
+      throw new Error('NOT_FOUND')
+    }
+
+    const next = users.slice()
+    next[idx] = { ...next[idx], role }
+    await this.db.write(USERS_FILE, next)
+    return next[idx]
+  }
+
+  async setMutedUntil(userId: string, mutedUntil: string | null): Promise<User> {
+    const users = await this.list()
+    const idx = users.findIndex(u => u.id === userId)
+    if (idx === -1) throw new Error('NOT_FOUND')
+
+    const next = users.slice()
+    next[idx] = { ...next[idx], mutedUntil }
+    await this.db.write(USERS_FILE, next)
+    return next[idx]
+  }
+
+  async ensureOwnerFromEnv(): Promise<void> {
+    const ownerUsername = (process.env.OWNER_USERNAME || '').trim().toLowerCase()
+    const ownerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase()
+    if (!ownerUsername && !ownerEmail) return
+
+    const users = await this.list()
+    const idx = users.findIndex(
+      u =>
+        (ownerUsername && u.username.toLowerCase() === ownerUsername) ||
+        (ownerEmail && u.email.toLowerCase() === ownerEmail),
+    )
+    if (idx === -1) return
+    if (users[idx].role === 'admin') return
+
+    const next = users.slice()
+    next[idx] = { ...next[idx], role: 'admin' }
+    await this.db.write(USERS_FILE, next)
+  }
+
+  async setEmailVerifyToken(userId: string, tokenHash: string, expiresAt: string): Promise<void> {
+    const users = await this.list()
+    const idx = users.findIndex(u => u.id === userId)
+    if (idx === -1) throw new Error('NOT_FOUND')
+
+    const next = users.slice()
+    next[idx] = {
+      ...next[idx],
+      emailVerifyTokenHash: tokenHash,
+      emailVerifyExpiresAt: expiresAt,
+    }
+    await this.db.write(USERS_FILE, next)
+  }
+
+  async verifyEmailByTokenHash(tokenHash: string): Promise<User> {
+    const users = await this.list()
+    const now = Date.now()
+
+    const idx = users.findIndex(u => u.emailVerifyTokenHash === tokenHash)
+    if (idx === -1) throw new Error('INVALID_TOKEN')
+
+    const exp = users[idx].emailVerifyExpiresAt ? Date.parse(users[idx].emailVerifyExpiresAt) : 0
+    if (!exp || exp < now) throw new Error('TOKEN_EXPIRED')
+
+    const next = users.slice()
+    next[idx] = {
+      ...next[idx],
+      emailVerified: true,
+      emailVerifyTokenHash: null,
+      emailVerifyExpiresAt: null,
+    }
+    await this.db.write(USERS_FILE, next)
+    return next[idx]
+  }
+}

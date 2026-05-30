@@ -1,0 +1,33 @@
+export type PostListItem = {
+  id: string
+  title: string
+  slug: string
+  excerpt: string
+  tags: string[]
+  publishedAt: string | null
+  views: number
+}
+
+export type PostDetail = PostListItem & {
+  contentMd: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type AdminPost = {
+  id: string
+  authorId: string
+  title: string
+  slug: string
+  excerpt: string
+  contentMd: string
+  tags: string[]
+  publishedAt: string | null
+  views: number
+  createdAt: string
+  updatedAt: string
+  deleted: boolean
+}
+
+export type ChatMessage = { role: 'user' | 'assistant'; content: string }
+

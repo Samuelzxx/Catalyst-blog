@@ -1,0 +1,56 @@
+export type UserRole = 'admin' | 'user'
+
+export type User = {
+  id: string
+  username: string
+  email: string
+  passwordHash: string
+  role: UserRole
+  emailVerified: boolean
+  emailVerifyTokenHash: string | null
+  emailVerifyExpiresAt: string | null
+  mutedUntil: string | null
+  createdAt: string
+}
+
+export type Post = {
+  id: string
+  authorId: string
+  title: string
+  slug: string
+  excerpt: string
+  contentMd: string
+  tags: string[]
+  publishedAt: string | null
+  views: number
+  createdAt: string
+  updatedAt: string
+  deleted: boolean
+}
+
+export type PostReactionVote = 'up' | 'question' | 'down' | null
+
+export type PostReaction = {
+  id: string
+  postId: string
+  userId: string
+  vote: PostReactionVote
+  favorite: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type CommentReactionVote = 'up' | 'down' | null
+
+export type Comment = {
+  id: string
+  postId: string
+  authorId: string
+  parentId: string | null
+  content: string
+  deletedAt: string | null
+  upUserIds: string[]
+  downUserIds: string[]
+  createdAt: string
+  updatedAt: string
+}
