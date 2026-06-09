@@ -5,9 +5,31 @@ const router = Router()
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
-type Provider = 'dashscope' | 'openai'
+type Provider = 'deepseek' | 'dashscope' | 'openai'
+
+function isProvider(value: string): value is Provider {
+  return value === 'deepseek' || value === 'dashscope' || value === 'openai'
+}
+
+function hasProviderKey(provider: Provider): boolean {
+  switch (provider) {
+    case 'deepseek':
+      return Boolean(process.env.DEEPSEEK_API_KEY)
+    case 'dashscope':
+      return Boolean(process.env.DASHSCOPE_API_KEY)
+    case 'openai':
+      return Boolean(process.env.OPENAI_API_KEY)
+  }
+}
 
 function pickProvider(): Provider | null {
+  const preferred = String(process.env.LLM_PROVIDER || '').trim().toLowerCase()
+  if (preferred) {
+    if (!isProvider(preferred)) return null
+    return hasProviderKey(preferred) ? preferred : null
+  }
+
+  if (process.env.DEEPSEEK_API_KEY) return 'deepseek'
   if (process.env.DASHSCOPE_API_KEY) return 'dashscope'
   if (process.env.OPENAI_API_KEY) return 'openai'
   return null
@@ -23,7 +45,12 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 
   const provider = pickProvider()
   if (!provider) {
-    fail(res, 50010, '未配置 DASHSCOPE_API_KEY 或 OPENAI_API_KEY，Agent 暂不可用', 500)
+    fail(
+      res,
+      50010,
+      '未正确配置 Agent。可设置 LLM_PROVIDER=deepseek|dashscope|openai，并提供对应的 API Key',
+      500,
+    )
     return
   }
 
@@ -49,7 +76,13 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
 
   try {
     const { url, apiKey, model } =
-      provider === 'dashscope'
+      provider === 'deepseek'
+        ? {
+            url: 'https://api.deepseek.com/v1/chat/completions',
+            apiKey: process.env.DEEPSEEK_API_KEY as string,
+            model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
+          }
+        : provider === 'dashscope'
         ? {
             url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
             apiKey: process.env.DASHSCOPE_API_KEY as string,
