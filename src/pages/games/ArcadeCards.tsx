@@ -11,10 +11,15 @@ import {
   Play,
   RotateCcw,
   Shield,
+  Swords,
   Trophy,
+  Users,
   Zap,
 } from 'lucide-react'
+import { apiFetch } from '@/lib/api'
+import { useAuthStore } from '@/stores/authStore'
 import { ActionButton, GameHeader, ModeButton, StatPill, type GameHubActions } from './shared'
+import { useOnlineGame } from './useOnlineGame'
 
 type MoveDirection = 'up' | 'down' | 'left' | 'right'
 type MineCell = {
@@ -35,11 +40,19 @@ type MemoryCard = {
   pairKey: string
   matched: boolean
 }
+type MemoryPlatformLeaderboardItem = {
+  rank: number
+  userId: string
+  username: string
+  score: number
+  updatedAt: string
+}
 
 const GAME_2048_SIZE = 4
 const MINES_ROWS = 8
 const MINES_COLS = 8
 const MINES_COUNT = 10
+const MEMORY_DOUBLE_HARD_LEADERBOARD_ENDPOINT = '/api/v1/games/memory-double-hard/leaderboard'
 const MEMORY_SUITS: Array<{ suit: MemorySuit; symbol: string; label: string }> = [
   { suit: 'spade', symbol: '♠', label: '黑桃' },
   { suit: 'heart', symbol: '♥', label: '红桃' },
@@ -563,6 +576,8 @@ export function MinesweeperCard({ hub }: { hub: GameHubActions }) {
 }
 
 export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
+  const user = useAuthStore(s => s.user)
+  const [matchMode, setMatchMode] = useState<'ai' | 'online'>('ai')
   const [mode, setMode] = useState<MemoryMode>('classic')
   const [difficulty, setDifficulty] = useState<MemoryDifficulty>('medium')
   const [cards, setCards] = useState<MemoryCard[]>(() => createMemoryDeck('classic'))
@@ -574,6 +589,11 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
   const [computerPairs, setComputerPairs] = useState(0)
   const [message, setMessage] = useState('选择模式后开始，你和电脑轮流翻两张牌。')
   const [lockBoard, setLockBoard] = useState(false)
+  const [platformLeaderboard, setPlatformLeaderboard] = useState<MemoryPlatformLeaderboardItem[]>([])
+  const [platformLoading, setPlatformLoading] = useState(false)
+  const [platformError, setPlatformError] = useState('')
+  const [platformNotice, setPlatformNotice] = useState('')
+  const online = useOnlineGame('memory', matchMode === 'online')
   const cardsRef = useRef(cards)
   const playerPairsRef = useRef(0)
   const computerPairsRef = useRef(0)
@@ -581,6 +601,8 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
   const knownOrderRef = useRef<number[]>([])
   const recordedRef = useRef(false)
   const timeoutsRef = useRef<number[]>([])
+  const leaderboardSubmitKeyRef = useRef<string | null>(null)
+  const onlineRecordedRef = useRef<string | null>(null)
 
   useEffect(() => {
     cardsRef.current = cards
@@ -617,6 +639,23 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
     timeoutsRef.current.push(timer)
   }
 
+  const loadPlatformLeaderboard = useCallback(async () => {
+    setPlatformLoading(true)
+    try {
+      const data = await apiFetch<MemoryPlatformLeaderboardItem[]>(MEMORY_DOUBLE_HARD_LEADERBOARD_ENDPOINT)
+      setPlatformLeaderboard(data)
+      setPlatformError('')
+    } catch (error) {
+      setPlatformError(error instanceof Error ? error.message : '加载全平台排名失败')
+    } finally {
+      setPlatformLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadPlatformLeaderboard()
+  }, [loadPlatformLeaderboard])
+
   const rememberCard = useCallback((index: number, deck: MemoryCard[]) => {
     const card = deck[index]
     if (!card || card.matched) return
@@ -645,6 +684,7 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
     knownRef.current = {}
     knownOrderRef.current = []
     recordedRef.current = false
+    leaderboardSubmitKeyRef.current = null
     playerPairsRef.current = 0
     computerPairsRef.current = 0
     setCards(nextCards)
@@ -655,6 +695,8 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
     setPlayerPairs(0)
     setComputerPairs(0)
     setLockBoard(false)
+    setPlatformError('')
+    setPlatformNotice('')
     setMessage(nextStatus === 'playing' ? '对局开始，轮到你先翻牌。' : '选择模式后开始，你和电脑轮流翻两张牌。')
   }, [])
 
@@ -827,8 +869,78 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
     })
   }, [hub, mode, status, winner])
 
+  useEffect(() => {
+    if (status !== 'finished' || winner !== 'player' || mode !== 'double' || difficulty !== 'hard') return
+
+    const score = playerPairsRef.current - computerPairsRef.current
+    if (score <= 0) return
+
+    const submitKey = `${mode}-${difficulty}-${winner}-${playerPairsRef.current}-${computerPairsRef.current}`
+    if (leaderboardSubmitKeyRef.current === submitKey) return
+    leaderboardSubmitKeyRef.current = submitKey
+
+    if (!user) {
+      setPlatformNotice(`你本局净胜 ${score} 分。登录后在困难双重模式获胜即可进入全平台榜单。`)
+      return
+    }
+
+    let cancelled = false
+
+    void (async () => {
+      try {
+        const data = await apiFetch<{
+          updated: boolean
+          bestScore: number
+          rank: number | null
+          leaderboard: MemoryPlatformLeaderboardItem[]
+        }>(MEMORY_DOUBLE_HARD_LEADERBOARD_ENDPOINT, {
+          method: 'POST',
+          body: JSON.stringify({ score }),
+        })
+
+        if (cancelled) return
+        setPlatformLeaderboard(data.leaderboard)
+        setPlatformError('')
+        setPlatformNotice(
+          data.updated
+            ? `已更新全平台成绩，当前最佳净胜 ${data.bestScore} 分${data.rank ? `，暂列第 ${data.rank} 名` : ''}。`
+            : `本局净胜 ${score} 分，未超过你的历史最佳 ${data.bestScore} 分。`,
+        )
+      } catch (error) {
+        if (cancelled) return
+        setPlatformError(error instanceof Error ? error.message : '提交全平台成绩失败')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [difficulty, mode, status, user, winner])
+
+  useEffect(() => {
+    const room = online.activeRoom
+    const roomWinner = room?.state?.winner as 'A' | 'B' | 'draw' | null | undefined
+    if (matchMode !== 'online' || !room || room.status !== 'finished' || !online.user || !roomWinner) return
+    const recordKey = `${room.id}-${room.updatedAt}-${roomWinner}`
+    if (onlineRecordedRef.current === recordKey) return
+    onlineRecordedRef.current = recordKey
+
+    const mySide = room.role as 'A' | 'B'
+    const won = roomWinner === mySide
+    hub.addRecord({
+      gameKey: 'memory-match',
+      title: `${room.config.variant === 'double' ? '双重神经衰弱' : '神经衰弱'} 在线对战`,
+      outcome: roomWinner === 'draw' ? '在线对战战平' : won ? '在线对战获胜' : '在线对战失利',
+      detail: `你 ${room.state.playerAPairs ?? 0} : ${room.state.playerBPairs ?? 0} 对手`,
+    })
+    if (won) {
+      hub.updateLeaderboard(prev => ({ ...prev, memoryWins: prev.memoryWins + 1 }))
+    }
+  }, [hub, matchMode, online.activeRoom, online.user])
+
   const totalPairs = cards.length / 2
   const isDoubleMode = mode === 'double'
+  const isDoubleHardMode = isDoubleMode && difficulty === 'hard'
   const boardGridTemplate = isDoubleMode
     ? 'repeat(auto-fit, minmax(clamp(2.2rem, 3.6vw, 3.5rem), 1fr))'
     : 'repeat(auto-fit, minmax(clamp(3.2rem, 5.2vw, 4.6rem), 1fr))'
@@ -847,6 +959,8 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
+          <ModeButton active={matchMode === 'ai'} onClick={() => setMatchMode('ai')} label="人机" icon={<Bot className="h-4 w-4" />} />
+          <ModeButton active={matchMode === 'online'} onClick={() => setMatchMode('online')} label="在线" icon={<Users className="h-4 w-4" />} />
           <ModeButton active={mode === 'classic'} onClick={() => { setMode('classic'); resetBoard('classic', 'idle') }} label="神经衰弱" icon={<BrainCircuit className="h-4 w-4" />} />
           <ModeButton active={mode === 'double'} onClick={() => { setMode('double'); resetBoard('double', 'idle') }} label="双重神经衰弱" icon={<Grid2X2 className="h-4 w-4" />} />
         </div>
@@ -870,19 +984,205 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <ModeButton active={difficulty === 'easy'} onClick={() => setDifficulty('easy')} label="简单" icon={<Bot className="h-4 w-4" />} />
-        <ModeButton active={difficulty === 'medium'} onClick={() => setDifficulty('medium')} label="普通" icon={<Bot className="h-4 w-4" />} />
-        <ModeButton active={difficulty === 'hard'} onClick={() => setDifficulty('hard')} label="困难" icon={<Bot className="h-4 w-4" />} />
-      </div>
+      {matchMode === 'ai' ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <ModeButton active={difficulty === 'easy'} onClick={() => setDifficulty('easy')} label="简单" icon={<Bot className="h-4 w-4" />} />
+          <ModeButton active={difficulty === 'medium'} onClick={() => setDifficulty('medium')} label="普通" icon={<Bot className="h-4 w-4" />} />
+          <ModeButton active={difficulty === 'hard'} onClick={() => setDifficulty('hard')} label="困难" icon={<Bot className="h-4 w-4" />} />
+        </div>
+      ) : null}
 
       <div className="mt-5 flex flex-wrap gap-2">
         <StatPill icon={<BrainCircuit className="h-3.5 w-3.5" />} label={getMemoryMatchLabel(mode)} />
-        <StatPill icon={<Bot className="h-3.5 w-3.5" />} label={`难度 ${getMemoryDifficultyLabel(difficulty)}`} />
+        <StatPill icon={<Bot className="h-3.5 w-3.5" />} label={matchMode === 'ai' ? `难度 ${getMemoryDifficultyLabel(difficulty)}` : '在线双人'} />
         <StatPill icon={<Trophy className="h-3.5 w-3.5" />} label={`胜局 ${hub.leaderboard.memoryWins}`} />
-        <StatPill icon={<Zap className="h-3.5 w-3.5" />} label={`进度 ${playerPairs + computerPairs}/${totalPairs}`} />
+        <StatPill icon={<Zap className="h-3.5 w-3.5" />} label={`进度 ${matchMode === 'online' ? ((online.activeRoom?.state.playerAPairs ?? 0) + (online.activeRoom?.state.playerBPairs ?? 0)) : playerPairs + computerPairs}/${matchMode === 'online' ? (((online.activeRoom?.state.cards as Array<{ matched?: boolean }> | undefined)?.length ?? cards.length) / 2) : totalPairs}`} />
       </div>
 
+      {matchMode === 'online' ? (
+        <div className="mt-5 grid gap-5 xl:grid-cols-[0.38fr_0.62fr]">
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-medium text-zinc-700 dark:text-zinc-200">联机大厅</div>
+                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">支持邀请在线玩家，或按当前模式随机匹配。</div>
+                </div>
+                <button
+                  type="button"
+                  disabled={!online.user || Boolean(online.activeRoom)}
+                  onClick={() => void (online.queueing ? online.cancelRandomMatch() : online.startRandomMatch({ variant: mode }))}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-zinc-900 px-3 text-sm text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                >
+                  <Swords className="h-4 w-4" />
+                  {online.queueing ? '取消匹配' : '随机匹配'}
+                </button>
+              </div>
+              {!online.user ? (
+                <div className="mt-3 rounded-xl border border-amber-200/70 bg-amber-50/80 p-3 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+                  请先登录，再发起在线邀请或随机匹配。
+                </div>
+              ) : null}
+              {online.error ? (
+                <div className="mt-3 rounded-xl border border-rose-200/70 bg-rose-50/80 p-3 text-sm text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
+                  {online.error}
+                </div>
+              ) : null}
+            </div>
+
+            {online.incomingInvites.length > 0 ? (
+              <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                <div className="mb-3 text-sm font-medium">收到的邀请</div>
+                <div className="space-y-2">
+                  {online.incomingInvites.map(invite => (
+                    <div key={invite.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/60">
+                      <div>
+                        <div className="font-medium">{invite.fromUsername}</div>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400">{invite.config.variant === 'double' ? '双重神经衰弱' : '神经衰弱'}</div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => void online.acceptInvite(invite.id)} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs text-white dark:bg-zinc-50 dark:text-zinc-950">接受</button>
+                        <button type="button" onClick={() => void online.rejectInvite(invite.id)} className="rounded-lg border border-zinc-200/70 px-3 py-1.5 text-xs dark:border-zinc-800/70">拒绝</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+              <div className="mb-3 text-sm font-medium">在线玩家</div>
+              <div className="space-y-2">
+                {online.onlineUsers.length > 0 ? online.onlineUsers.map(player => (
+                  <div key={player.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/60">
+                    <div>
+                      <div className="font-medium">{player.username}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">{player.busy ? '对战中' : '可邀请'}</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!online.user || player.busy || Boolean(online.activeRoom)}
+                      onClick={() => void online.sendInvite(player.id, { variant: mode })}
+                      className="rounded-lg border border-zinc-200/70 px-3 py-1.5 text-xs transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:hover:bg-zinc-900"
+                    >
+                      邀请
+                    </button>
+                  </div>
+                )) : (
+                  <div className="rounded-xl border border-dashed border-zinc-300/70 p-3 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                    当前暂无其他在线玩家。
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className={`rounded-3xl border border-zinc-200/70 bg-zinc-50/80 dark:border-zinc-800/70 dark:bg-zinc-950/40 ${mode === 'double' ? 'p-3 sm:p-4' : 'p-4'}`}>
+            {online.activeRoom ? (
+              (() => {
+                const room = online.activeRoom
+                const roomCards = (room.state.cards ?? []) as MemoryCard[]
+                const roomRevealed = (room.state.revealed ?? []) as number[]
+                const roomTurn = String(room.state.currentPlayer ?? 'A') as 'A' | 'B'
+                const roomPairsA = Number(room.state.playerAPairs ?? 0)
+                const roomPairsB = Number(room.state.playerBPairs ?? 0)
+                const roomWinner = (room.state.winner ?? null) as 'A' | 'B' | 'draw' | null
+                const mySide = room.role as 'A' | 'B'
+                const canFlip = room.status === 'playing' && roomTurn === mySide
+                const roomDoubleMode = room.config.variant === 'double'
+                const roomGridTemplate = roomDoubleMode
+                  ? 'repeat(auto-fit, minmax(clamp(2.2rem, 3.6vw, 3.5rem), 1fr))'
+                  : 'repeat(auto-fit, minmax(clamp(3.2rem, 5.2vw, 4.6rem), 1fr))'
+                return (
+                  <div>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-lg font-semibold">在线对战房间</div>
+                        <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                          你是 {mySide === 'A' ? '先手' : '后手'} · {room.config.variant === 'double' ? '双重神经衰弱' : '神经衰弱'}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => void online.roomAction(room.id, 'restart')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                          <RotateCcw className="h-4 w-4" />
+                          再来一局
+                        </button>
+                        <button type="button" onClick={() => void online.leaveRoom(room.id)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                          离开房间
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mb-4 grid gap-3 sm:grid-cols-3">
+                      <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                        当前回合：{roomWinner ? '已结束' : roomTurn === mySide ? '你' : '对手'}
+                      </div>
+                      <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                        你：{mySide === 'A' ? roomPairsA : roomPairsB}
+                      </div>
+                      <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                        对手：{mySide === 'A' ? roomPairsB : roomPairsA}
+                      </div>
+                    </div>
+                    <div className="grid gap-2" style={{ gridTemplateColumns: roomGridTemplate }}>
+                      {roomCards.map((card, index) => {
+                        const faceUp = card.matched || roomRevealed.includes(index)
+                        const faceTheme = getMemoryFaceTheme(card.suit)
+                        const rankLabel = getMemoryRankLabel(card.rank)
+                        return (
+                          <button
+                            key={card.id}
+                            type="button"
+                            onClick={() => void online.roomAction(room.id, 'flip', { index })}
+                            disabled={!canFlip || card.matched || roomRevealed.includes(index)}
+                            className={`group relative aspect-[3/4] rounded-2xl text-left transition-transform duration-200 [perspective:900px] ${
+                              faceUp ? 'shadow-md' : 'hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:hover:translate-y-0'
+                            } ${card.matched ? 'ring-2 ring-lime-300/70 dark:ring-lime-700/60' : ''}`}
+                          >
+                            <div className="relative h-full w-full transition-transform duration-500 ease-out [transform-style:preserve-3d]" style={{ transform: faceUp ? 'rotateY(180deg)' : 'rotateY(0deg)' }}>
+                              <div className="absolute inset-0 overflow-hidden rounded-[15px] border border-white/40 bg-[linear-gradient(135deg,#a11d33,#7f1025_48%,#aa2038)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_24px_rgba(15,23,42,0.2)]" style={{ backfaceVisibility: 'hidden' }}>
+                                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.22),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.1),transparent_28%),repeating-linear-gradient(45deg,rgba(255,255,255,0.06)_0,rgba(255,255,255,0.06)_7px,transparent_7px,transparent_14px)]" />
+                                <div className="absolute inset-[6px] rounded-[11px] border border-white/55" />
+                                <div className="absolute inset-[12px] rounded-[8px] border border-white/20" />
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                  <div className="grid h-[clamp(2.9rem,54%,4.3rem)] w-[clamp(2.9rem,54%,4.3rem)] rotate-45 place-items-center border border-white/45 bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-[1px]">
+                                    <span className="-rotate-45 text-[clamp(1.1rem,10vw,1.8rem)] font-semibold tracking-[0.14em] text-white/90">A</span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className={`absolute inset-0 overflow-hidden rounded-[15px] ${faceTheme.face}`} style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden' }}>
+                                <div className={`pointer-events-none absolute inset-0 ${faceTheme.grain}`} />
+                                <div className="absolute inset-[6px] rounded-[11px] border border-white/35" />
+                                <div className="relative flex h-full items-center justify-center p-[clamp(0.35rem,6%,0.65rem)] text-white">
+                                  <span className="font-serif font-semibold tracking-[0.04em] drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]" style={{ fontSize: roomDoubleMode ? 'clamp(1rem, 9vw, 1.7rem)' : 'clamp(1.55rem, 14vw, 2.5rem)' }}>{rankLabel}</span>
+                                </div>
+                              </div>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="mt-4 rounded-2xl border border-lime-200/70 bg-lime-50/80 p-4 text-sm text-lime-800 dark:border-lime-900/40 dark:bg-lime-950/30 dark:text-lime-200">
+                      {roomWinner === 'draw'
+                        ? '本局平手。'
+                        : roomWinner
+                          ? roomWinner === mySide
+                            ? '你赢下了这盘在线记忆对决。'
+                            : '对手赢下了这盘在线记忆对决。'
+                          : canFlip
+                            ? '轮到你翻牌。'
+                            : '等待对手翻牌。'}
+                    </div>
+                  </div>
+                )
+              })()
+            ) : (
+              <div className="rounded-xl border border-dashed border-zinc-300/70 p-4 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                还没有进入在线房间。当前模式会作为匹配规则一并发送，普通版和双重版会分别匹配。
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className={`mt-5 grid gap-5 ${isDoubleMode ? 'grid-cols-1' : 'xl:grid-cols-[0.32fr_0.68fr]'}`}>
         <div className="space-y-4">
           <div className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
@@ -920,6 +1220,62 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
           <div className="rounded-2xl border border-lime-200/70 bg-lime-50/80 p-4 text-sm text-lime-800 dark:border-lime-900/40 dark:bg-lime-950/30 dark:text-lime-200">
             {message}
           </div>
+
+          {isDoubleHardMode ? (
+            <div className="rounded-2xl border border-amber-200/70 bg-amber-50/80 p-4 text-sm text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
+              <div className="flex items-center gap-2 font-medium">
+                <Trophy className="h-4 w-4" />
+                双重神经衰弱困难模式全平台排名
+              </div>
+              <p className="mt-2 leading-6 text-amber-800/90 dark:text-amber-100/80">
+                排名依据为玩家胜利时的净胜分，即你的配对数减去电脑配对数。仅登录用户可上榜。
+              </p>
+              {platformNotice ? <div className="mt-3 rounded-xl border border-amber-300/70 bg-white/60 px-3 py-2 text-amber-900 dark:border-amber-800/60 dark:bg-zinc-950/30 dark:text-amber-100">{platformNotice}</div> : null}
+              {platformError ? <div className="mt-3 rounded-xl border border-rose-300/70 bg-rose-50/80 px-3 py-2 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">{platformError}</div> : null}
+              <div className="mt-3 space-y-2">
+                {platformLoading && platformLeaderboard.length === 0 ? (
+                  <div className="rounded-xl border border-amber-200/70 bg-white/60 px-3 py-3 text-amber-800 dark:border-amber-900/40 dark:bg-zinc-950/30 dark:text-amber-100">
+                    正在加载榜单...
+                  </div>
+                ) : platformLeaderboard.length > 0 ? (
+                  platformLeaderboard.slice(0, 10).map(item => (
+                    <div
+                      key={item.userId}
+                      className={`flex items-center justify-between gap-3 rounded-xl border px-3 py-2 ${
+                        item.userId === user?.id
+                          ? 'border-amber-400/80 bg-white/80 dark:border-amber-600/70 dark:bg-zinc-950/50'
+                          : 'border-amber-200/70 bg-white/60 dark:border-amber-900/40 dark:bg-zinc-950/30'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium">
+                          #{item.rank} {item.username}
+                        </div>
+                        <div className="text-xs text-amber-800/80 dark:text-amber-100/70">
+                          {new Date(item.updatedAt).toLocaleString('zh-CN', {
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-base font-semibold">+{item.score}</div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-xl border border-amber-200/70 bg-white/60 px-3 py-3 text-amber-800 dark:border-amber-900/40 dark:bg-zinc-950/30 dark:text-amber-100">
+                    暂无上榜记录，去挑战第一名吧。
+                  </div>
+                )}
+              </div>
+              {!user ? (
+                <div className="mt-3 text-xs text-amber-800/80 dark:text-amber-100/70">
+                  当前未登录，获胜后不会自动写入全平台榜单。
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className={`rounded-3xl border border-zinc-200/70 bg-zinc-50/80 dark:border-zinc-800/70 dark:bg-zinc-950/40 ${isDoubleMode ? 'p-3 sm:p-4' : 'p-4'}`}>
@@ -997,6 +1353,7 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
           ) : null}
         </div>
       </div>
+      )}
     </section>
   )
 }

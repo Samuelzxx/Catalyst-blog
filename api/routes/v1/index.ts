@@ -6,6 +6,7 @@ import chat from './chat.js'
 import admin from './admin.js'
 import messages from './messages.js'
 import about from './about.js'
+import games from './games.js'
 
 const router = Router()
 
@@ -16,5 +17,6 @@ router.use('/chat', chat)
 router.use('/admin', admin)
 router.use('/messages', messages)
 router.use('/about', about)
+router.use('/games', games)
 
 export default router

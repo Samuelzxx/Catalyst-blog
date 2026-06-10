@@ -1,7 +1,8 @@
 import { Chess } from 'chess.js'
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import { BrainCircuit, Play, RotateCcw, Shield, Swords, Trophy } from 'lucide-react'
+import { BrainCircuit, Play, RotateCcw, Shield, Swords, Trophy, Users } from 'lucide-react'
 import { GameHeader, StatPill, type GameHubActions } from './shared'
+import { useOnlineGame } from './useOnlineGame'
 
 type ChessColor = 'white' | 'black'
 type PromotionPiece = 'q' | 'r' | 'b' | 'n'
@@ -383,6 +384,7 @@ function disposeEngine(
 }
 
 export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
+  const [opponentMode, setOpponentMode] = useState<'engine' | 'online'>('engine')
   const [engineLevel, setEngineLevel] = useState(4)
   const [minutes, setMinutes] = useState(5)
   const [increment, setIncrement] = useState(0)
@@ -413,6 +415,9 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
     pv: [],
     error: null,
   })
+  const online = useOnlineGame('chess', opponentMode === 'online')
+  const [onlineSelectedSquare, setOnlineSelectedSquare] = useState<string | null>(null)
+  const [onlinePendingPromotion, setOnlinePendingPromotion] = useState<{ from: string; to: string; options: MoveCandidate[] } | null>(null)
 
   const playWorkerRef = useRef<Worker | null>(null)
   const playReadyPromiseRef = useRef<Promise<void> | null>(null)
@@ -424,6 +429,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
   const liveAnalysisReadyPromiseRef = useRef<Promise<void> | null>(null)
   const liveAnalysisRequestRef = useRef<PendingEngineRequest | null>(null)
   const recordedRef = useRef<string | null>(null)
+  const onlineRecordedRef = useRef<string | null>(null)
   const clockTickRef = useRef<number | null>(null)
   const gameSeedRef = useRef(0)
 
@@ -971,6 +977,357 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
   }, [moveRecords, reviewByPly])
 
   const canEnterReview = status !== 'idle' && status !== 'playing' && moveRecords.length > 0 && !reviewOpened
+  const onlinePlayerColor = (online.activeRoom?.role === 'black' ? 'black' : 'white') as ChessColor
+  const onlineMoveUcis = ((online.activeRoom?.state.moveUcis as string[] | undefined) ?? [])
+  const onlineMoveString = useMemo(() => onlineMoveUcis.join(' '), [onlineMoveUcis])
+  const onlineChess = useMemo(() => {
+    try {
+      return applyUciMoves(onlineMoveString)
+    } catch {
+      return new Chess()
+    }
+  }, [onlineMoveString])
+  const onlineBoardRows = useMemo(() => {
+    const color = onlinePlayerColor
+    const files = color === 'white' ? ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] : ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a']
+    const ranks = color === 'white' ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8]
+    return ranks.map(rank => files.map(file => `${file}${rank}`))
+  }, [onlinePlayerColor])
+  const onlineSelectedMoves = useMemo(() => {
+    if (!onlineSelectedSquare || online.activeRoom?.status !== 'playing') return []
+    return onlineChess.moves({ square: onlineSelectedSquare as never, verbose: true }) as MoveCandidate[]
+  }, [online.activeRoom?.status, onlineChess, onlineSelectedSquare])
+  const onlineTargets = useMemo(() => {
+    const map = new Map<string, MoveCandidate[]>()
+    for (const move of onlineSelectedMoves) {
+      const list = map.get(move.to) ?? []
+      list.push(move)
+      map.set(move.to, list)
+    }
+    return map
+  }, [onlineSelectedMoves])
+  const onlineCanInteractBoard =
+    online.activeRoom?.status === 'playing'
+    && onlineChess.turn() === (onlinePlayerColor === 'white' ? 'w' : 'b')
+  const onlineMoveRecords = useMemo(() => {
+    const chess = new Chess()
+    const records: MoveRecord[] = []
+    for (let index = 0; index < onlineMoveUcis.length; index += 1) {
+      const uci = onlineMoveUcis[index]
+      const { from, to, promotion } = uciToMove(uci)
+      const played = chess.move({ from, to, promotion } as never)
+      if (!played) continue
+      records.push({
+        ply: index + 1,
+        uci,
+        san: played.san,
+        color: played.color === 'w' ? 'white' : 'black',
+        from,
+        to,
+        promotion,
+      })
+    }
+    return records
+  }, [onlineMoveUcis])
+
+  useEffect(() => {
+    setOnlineSelectedSquare(null)
+    setOnlinePendingPromotion(null)
+  }, [online.activeRoom?.id, online.activeRoom?.updatedAt])
+
+  useEffect(() => {
+    const room = online.activeRoom
+    const winner = room?.state.winner as 'white' | 'black' | 'draw' | null | undefined
+    if (opponentMode !== 'online' || !room || room.status !== 'finished' || !online.user || !winner) return
+    const key = `${room.id}-${room.updatedAt}-${winner}`
+    if (onlineRecordedRef.current === key) return
+    onlineRecordedRef.current = key
+    const won = winner !== 'draw' && winner === onlinePlayerColor
+    hub.addRecord({
+      gameKey: 'stockfish-chess',
+      title: '国际象棋',
+      outcome: winner === 'draw' ? '在线对战战平' : won ? '在线对战获胜' : '在线对战失利',
+      detail: `${minutes}+${increment} · ${room.players.host.username} vs ${room.players.guest?.username ?? '等待加入'}`,
+    })
+    if (won) {
+      hub.updateLeaderboard(prev => ({ ...prev, chessWins: prev.chessWins + 1 }))
+    }
+  }, [hub, increment, minutes, online.activeRoom, online.user, onlinePlayerColor, opponentMode])
+
+  const submitOnlineMove = useCallback(async (move: MoveCandidate) => {
+    if (!online.activeRoom) return
+    const uci = `${move.from}${move.to}${move.promotion ?? ''}`
+    await online.roomAction(online.activeRoom.id, 'move', { uci })
+    setOnlineSelectedSquare(null)
+    setOnlinePendingPromotion(null)
+  }, [online])
+
+  const handleOnlineSquareClick = useCallback(async (square: string) => {
+    if (!onlineCanInteractBoard) return
+    const playerTurnChar = onlinePlayerColor === 'white' ? 'w' : 'b'
+    const piece = onlineChess.get(square as never) as { color: 'w' | 'b'; type: string } | null
+    if (onlineSelectedSquare && onlineTargets.has(square)) {
+      const options = onlineTargets.get(square) ?? []
+      if (options.length > 1) {
+        setOnlinePendingPromotion({ from: onlineSelectedSquare, to: square, options })
+      } else if (options[0]) {
+        await submitOnlineMove(options[0])
+      }
+      return
+    }
+
+    if (piece && piece.color === playerTurnChar) {
+      if (onlineSelectedSquare === square) {
+        setOnlineSelectedSquare(null)
+        setOnlinePendingPromotion(null)
+        return
+      }
+      setOnlineSelectedSquare(square)
+      setOnlinePendingPromotion(null)
+      return
+    }
+
+    setOnlineSelectedSquare(null)
+    setOnlinePendingPromotion(null)
+  }, [onlineCanInteractBoard, onlineChess, onlinePlayerColor, onlineSelectedSquare, onlineTargets, submitOnlineMove])
+
+  if (opponentMode === 'online') {
+    const onlineRoom = online.activeRoom
+    const onlineWhiteClock = Number(onlineRoom?.state.whiteClockMs ?? minutes * 60 * 1000)
+    const onlineBlackClock = Number(onlineRoom?.state.blackClockMs ?? minutes * 60 * 1000)
+    const onlineWinner = (onlineRoom?.state.winner ?? null) as 'white' | 'black' | 'draw' | null
+    const onlineStatusText = onlineWinner === 'draw'
+      ? '对局结束，双方战平'
+      : onlineWinner
+        ? `对局结束，${onlineWinner === onlinePlayerColor ? '你获胜' : '对手获胜'}`
+        : onlineCanInteractBoard
+          ? '轮到你走子'
+          : '等待对手走子'
+
+    return (
+      <section
+        id="stockfish-chess"
+        className="scroll-mt-24 rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-900/40"
+      >
+        <GameHeader title="国际象棋" badge="在线双人对战" desc="支持向当前在线玩家发起邀请或随机匹配。在线模式只保留双人棋局、计时、认输与棋谱记录。" tone="violet" />
+
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setOpponentMode('engine')}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm transition dark:border-zinc-800/70 dark:bg-zinc-950/40"
+          >
+            <BrainCircuit className="h-4 w-4" />
+            Stockfish
+          </button>
+          <button
+            type="button"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-zinc-900 px-3 text-sm text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+          >
+            <Users className="h-4 w-4" />
+            在线对战
+          </button>
+        </div>
+
+        <div className="mt-5 grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="space-y-4 rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+            <div className="grid gap-3">
+              <label className="grid gap-1 text-sm">
+                <span className="text-zinc-600 dark:text-zinc-300">基础时间</span>
+                <select value={minutes} onChange={event => setMinutes(Number(event.target.value))} className="h-10 rounded-xl border border-zinc-200/70 bg-white px-3 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                  {[3, 5, 10, 15].map(value => <option key={value} value={value}>{value} 分钟</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                <span className="text-zinc-600 dark:text-zinc-300">每步增秒</span>
+                <select value={increment} onChange={event => setIncrement(Number(event.target.value))} className="h-10 rounded-xl border border-zinc-200/70 bg-white px-3 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                  {[0, 1, 2, 5].map(value => <option key={value} value={value}>+{value}</option>)}
+                </select>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={!online.user || Boolean(online.activeRoom)}
+                onClick={() => void (online.queueing ? online.cancelRandomMatch() : online.startRandomMatch({ minutes, increment }))}
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-zinc-900 px-4 text-sm text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              >
+                <Swords className="h-4 w-4" />
+                {online.queueing ? '取消匹配' : '随机匹配'}
+              </button>
+              {onlineRoom ? (
+                <>
+                  <button type="button" onClick={() => void online.roomAction(onlineRoom.id, 'restart')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-4 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                    <RotateCcw className="h-4 w-4" />
+                    再来一局
+                  </button>
+                  <button type="button" onClick={() => void online.roomAction(onlineRoom.id, 'resign')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-4 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                    <Swords className="h-4 w-4" />
+                    认输
+                  </button>
+                  <button type="button" onClick={() => void online.leaveRoom(onlineRoom.id)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-4 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                    离开房间
+                  </button>
+                </>
+              ) : null}
+            </div>
+
+            {!online.user ? (
+              <div className="rounded-xl border border-amber-200/70 bg-amber-50/80 p-3 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+                请先登录，再发起在线邀请或随机匹配。
+              </div>
+            ) : null}
+            {online.error ? (
+              <div className="rounded-xl border border-rose-200/70 bg-rose-50/80 p-3 text-sm text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
+                {online.error}
+              </div>
+            ) : null}
+
+            {online.incomingInvites.length > 0 ? (
+              <div className="space-y-2">
+                <div className="text-sm font-medium">收到的邀请</div>
+                {online.incomingInvites.map(invite => (
+                  <div key={invite.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                    <div>
+                      <div className="font-medium">{invite.fromUsername}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">{Number(invite.config.minutes ?? 5)}+{Number(invite.config.increment ?? 0)}</div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void online.acceptInvite(invite.id)} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs text-white dark:bg-zinc-50 dark:text-zinc-950">接受</button>
+                      <button type="button" onClick={() => void online.rejectInvite(invite.id)} className="rounded-lg border border-zinc-200/70 px-3 py-1.5 text-xs dark:border-zinc-800/70">拒绝</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              <div className="text-sm font-medium">在线玩家</div>
+              {online.onlineUsers.length > 0 ? online.onlineUsers.map(player => (
+                <div key={player.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                  <div>
+                    <div className="font-medium">{player.username}</div>
+                    <div className="text-xs text-zinc-500 dark:text-zinc-400">{player.busy ? '对战中' : '可邀请'}</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!online.user || player.busy || Boolean(online.activeRoom)}
+                    onClick={() => void online.sendInvite(player.id, { minutes, increment })}
+                    className="rounded-lg border border-zinc-200/70 px-3 py-1.5 text-xs transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:hover:bg-zinc-900"
+                  >
+                    邀请
+                  </button>
+                </div>
+              )) : (
+                <div className="rounded-xl border border-dashed border-zinc-300/70 p-3 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                  当前暂无其他在线玩家。
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+            {onlineRoom ? (
+              <>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-lg font-semibold">在线棋盘</div>
+                    <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                      {onlineStatusText} · 你执 {onlinePlayerColor === 'white' ? '白' : '黑'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mb-3 flex items-center justify-between rounded-xl border border-zinc-200/70 bg-white/70 px-3 py-2 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                  <span>{onlinePlayerColor === 'white' ? '你（白方）' : onlineRoom.players.host.username}</span>
+                  <span>{formatClock(onlineWhiteClock)}</span>
+                </div>
+
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-8 overflow-hidden rounded-2xl border border-sky-300/80 shadow-[0_10px_30px_rgba(59,130,246,0.15)]">
+                      <div className="relative col-span-8 grid grid-cols-8">
+                        {onlineBoardRows.flatMap((row, rowIndex) =>
+                          row.map((square, colIndex) => {
+                            const piece = onlineChess.get(square as never) as { color: 'w' | 'b'; type: string } | null
+                            const isDark = (rowIndex + colIndex) % 2 === 1
+                            const isSelected = onlineSelectedSquare === square
+                            const isTarget = onlineTargets.has(square)
+                            return (
+                              <button
+                                key={square}
+                                type="button"
+                                disabled={!onlineCanInteractBoard}
+                                onClick={() => void handleOnlineSquareClick(square)}
+                                className={`relative flex aspect-square items-center justify-center text-3xl transition ${
+                                  isSelected ? 'bg-violet-300/85' : isTarget ? 'bg-emerald-300/85' : isDark ? 'bg-sky-600' : 'bg-[#edf4ff]'
+                                } ${onlineCanInteractBoard ? 'cursor-pointer' : 'cursor-default'}`}
+                              >
+                                <ChessPieceIcon piece={piece} className="h-[82%] w-[82%] drop-shadow-[0_2px_2px_rgba(15,23,42,0.28)]" />
+                                <span className={`absolute left-1 top-1 text-[10px] ${isDark ? 'text-white/75' : 'text-sky-900/55'}`}>{square}</span>
+                              </button>
+                            )
+                          }),
+                        )}
+                      </div>
+                    </div>
+
+                    {onlinePendingPromotion ? (
+                      <div className="rounded-xl border border-violet-200/70 bg-violet-50/80 p-3 dark:border-violet-900/40 dark:bg-violet-950/20">
+                        <div className="text-sm font-medium text-violet-700 dark:text-violet-200">请选择升变棋子</div>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {onlinePendingPromotion.options.map(option => {
+                            const promotion = (option.promotion ?? 'q') as PromotionPiece
+                            return (
+                              <button key={`${option.from}-${option.to}-${promotion}`} type="button" onClick={() => void submitOnlineMove(option)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-200/70 bg-white px-3 text-sm text-violet-700 transition hover:bg-violet-100 dark:border-violet-900/40 dark:bg-zinc-950/50 dark:text-violet-200 dark:hover:bg-violet-950/40">
+                                <ChessPieceIcon piece={{ color: onlinePlayerColor === 'white' ? 'w' : 'b', type: promotion }} className="h-6 w-6 shrink-0" />
+                                升变为{promotionPieceName(promotion)}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div className="mt-3 flex items-center justify-between rounded-xl border border-zinc-200/70 bg-white/70 px-3 py-2 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                      <span>{onlinePlayerColor === 'black' ? '你（黑方）' : onlineRoom.players.guest?.username ?? '对手（黑方）'}</span>
+                      <span>{formatClock(onlineBlackClock)}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <div className="text-sm font-medium">棋谱记录</div>
+                        <div className="text-xs text-zinc-500 dark:text-zinc-400">共 {onlineMoveRecords.length} 手</div>
+                      </div>
+                      <div className="max-h-[430px] space-y-2 overflow-y-auto pr-1">
+                        {onlineMoveRecords.length > 0 ? onlineMoveRecords.map(record => (
+                          <div key={record.ply} className="flex items-center justify-between rounded-xl border border-zinc-200/70 bg-zinc-50 px-3 py-2 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                            <span>{record.ply}. {record.san}</span>
+                            <span className="text-xs text-zinc-500 dark:text-zinc-400">{record.uci}</span>
+                          </div>
+                        )) : (
+                          <div className="rounded-xl border border-dashed border-zinc-300/70 p-3 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                            对局开始后，这里会记录完整棋谱。
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-xl border border-dashed border-zinc-300/70 p-4 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                还没有进入在线房间。你可以邀请当前在线玩家，或按当前时间设置进行随机匹配。
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section
@@ -978,6 +1335,24 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
       className="scroll-mt-24 rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-900/40"
     >
       <GameHeader title="国际象棋" badge="站内 Stockfish 对弈" desc="完全在站内与 Stockfish 对战，棋谱记录、复盘和引擎应手都由本地引擎完成。" tone="violet" />
+
+      <div className="mt-5 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-zinc-900 px-3 text-sm text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+        >
+          <BrainCircuit className="h-4 w-4" />
+          Stockfish
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpponentMode('online')}
+          className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm transition hover:bg-zinc-50 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:hover:bg-zinc-900"
+        >
+          <Users className="h-4 w-4" />
+          在线对战
+        </button>
+      </div>
 
       <div className="mt-5 grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="space-y-4 rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">

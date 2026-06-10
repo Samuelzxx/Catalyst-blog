@@ -1,7 +1,7 @@
 import fs from 'fs/promises'
 import path from 'path'
 
-type JsonValue = null | boolean | number | string | JsonValue[] | { [k: string]: JsonValue }
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [k: string]: JsonValue }
 
 let writeChain = Promise.resolve()
 

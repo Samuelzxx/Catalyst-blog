@@ -76,3 +76,12 @@ export type AboutContent = {
   websiteUrl: string
   updatedAt: string
 }
+
+export type GameScoreEntry = {
+  id: string
+  userId: string
+  gameKey: string
+  score: number
+  createdAt: string
+  updatedAt: string
+}

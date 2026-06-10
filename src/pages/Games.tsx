@@ -19,22 +19,22 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react'
+import { apiFetch } from '@/lib/api'
 import { Game2048Card, MemoryMatchCard, MinesweeperCard } from './games/ArcadeCards'
 import { StockfishChessCard } from './games/StockfishChessCard'
+import { useOnlineGame } from './games/useOnlineGame'
 import {
-  formatPlayedAt,
   GameCover,
   GameHeader,
   LeaderboardCard,
   ModeButton,
   StatPill,
-  type GameRecord,
   type GameHubActions,
   useGameHub,
 } from './games/shared'
 
 type CellValue = 'X' | 'O' | null
-type TicTacToeMode = 'pvp' | 'ai'
+type TicTacToeMode = 'pvp' | 'ai' | 'online'
 type TicTacToeDifficulty = 'easy' | 'medium' | 'hard'
 type TicTacToePlayer = 'X' | 'O'
 type TicTacToePositions = Record<TicTacToePlayer, number[]>
@@ -223,16 +223,23 @@ function randomObstacleType() {
 }
 
 export default function Games() {
-  const { records, leaderboard, hub } = useGameHub()
+  const { leaderboard } = useGameHub()
+  const [platformLeaderboard, setPlatformLeaderboard] = useState<Array<{ rank: number; username: string; score: number }>>([])
 
   const covers = [
-    { to: '/games/tic-tac-toe', title: '井字棋', desc: '双人 / 人机 / 难度切换', badge: '脑力对决', tone: 'rose' as const },
+    { to: '/games/tic-tac-toe', title: '井字棋', desc: '本地双人 / 人机 / 在线邀请 / 随机匹配', badge: '脑力对决', tone: 'rose' as const },
     { to: '/games/dino-jump', title: '小恐龙 Jump', desc: '二段跳 / 夜间模式 / 多种障碍', badge: '反应挑战', tone: 'emerald' as const },
     { to: '/games/2048', title: '2048', desc: '数字合并冲刺更高方块', badge: '数字策略', tone: 'amber' as const },
     { to: '/games/minesweeper', title: '扫雷', desc: '支持标旗与计时', badge: '经典益智', tone: 'sky' as const },
-    { to: '/games/memory', title: '神经衰弱', desc: '普通版 / 双重版切换，与电脑比记忆力', badge: '记忆翻牌', tone: 'lime' as const },
-    { to: '/games/chess', title: '国际象棋', desc: '站内直接对战 Stockfish，可选难度和时间', badge: '本地引擎', tone: 'violet' as const },
+    { to: '/games/memory', title: '神经衰弱', desc: '普通版 / 双重版 / 在线邀请 / 随机匹配', badge: '记忆翻牌', tone: 'lime' as const },
+    { to: '/games/chess', title: '国际象棋', desc: '本地 Stockfish / 在线双人邀请 / 随机匹配', badge: '本地引擎', tone: 'violet' as const },
   ]
+
+  useEffect(() => {
+    void apiFetch<Array<{ rank: number; username: string; score: number }>>('/api/v1/games/memory-double-hard/leaderboard')
+      .then(setPlatformLeaderboard)
+      .catch(() => setPlatformLeaderboard([]))
+  }, [])
 
   return (
     <div className="space-y-8">
@@ -243,7 +250,7 @@ export default function Games() {
           </div>
           <div className="space-y-1">
             <h1 className="font-['Fraunces'] text-3xl font-semibold tracking-tight">小游戏</h1>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">现在这里已经是一个带记录、排行榜和多款小游戏的站内游戏中心。</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">这里保留各个游戏入口、个人数据榜单与全平台数据榜单，进入独立页面后可进行本地或在线对战。</p>
           </div>
         </div>
 
@@ -272,42 +279,26 @@ export default function Games() {
           <div className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-5 dark:border-zinc-800/70 dark:bg-zinc-950/40">
             <div className="mb-4 flex items-center gap-2 text-lg font-semibold">
               <Swords className="h-5 w-5" />
-              最近游玩记录
+              全平台榜单
             </div>
             <div className="space-y-3">
-              {records.length > 0 ? records.slice(0, 6).map(record => (
-                <div key={record.id} className="rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+              {platformLeaderboard.length > 0 ? platformLeaderboard.slice(0, 8).map(item => (
+                <div key={`${item.rank}-${item.username}`} className="rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
                   <div className="flex items-center justify-between gap-3">
-                    <div className="font-medium">{record.title}</div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">{formatPlayedAt(record.playedAt)}</div>
+                    <div className="font-medium">#{item.rank} {item.username}</div>
+                    <div className="text-sm font-semibold text-amber-600 dark:text-amber-300">+{item.score}</div>
                   </div>
-                  <div className="mt-1 text-sm text-zinc-600 dark:text-zinc-300">{record.outcome}</div>
-                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{record.detail}</div>
+                  <div className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">双重神经衰弱 · 困难模式净胜分榜</div>
                 </div>
               )) : (
                 <div className="rounded-xl border border-dashed border-zinc-300/70 p-4 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
-                  还没有记录，先开始一局吧。
+                  暂无全平台成绩，去双重神经衰弱困难模式争取第一名吧。
                 </div>
               )}
             </div>
           </div>
         </div>
       </section>
-
-      <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-        <TicTacToeCard hub={hub} />
-        <DinoJumpCard hub={hub} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
-        <Game2048Card hub={hub} />
-        <MinesweeperCard hub={hub} />
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-        <MemoryMatchCard hub={hub} />
-        <StockfishChessCard hub={hub} />
-      </div>
     </div>
   )
 }
@@ -320,6 +311,8 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
   const [positions, setPositions] = useState<TicTacToePositions>({ X: [], O: [] })
   const [aiThinking, setAiThinking] = useState(false)
   const lastRecordedRef = useRef<string | null>(null)
+  const onlineRecordedRef = useRef<string | null>(null)
+  const online = useOnlineGame('tic-tac-toe', mode === 'online')
 
   const winner = useMemo(() => getWinner(board), [board])
   const waitingAI = mode === 'ai' && currentPlayer === 'O' && !winner
@@ -391,6 +384,27 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
     }
   }, [board, difficulty, hub, mode, winner])
 
+  useEffect(() => {
+    const room = online.activeRoom
+    const roomWinner = room?.state?.winner as 'X' | 'O' | null | undefined
+    if (mode !== 'online' || !room || room.status !== 'finished' || !online.user || !roomWinner) return
+    const recordKey = `${room.id}-${room.updatedAt}-${roomWinner}`
+    if (onlineRecordedRef.current === recordKey) return
+    onlineRecordedRef.current = recordKey
+
+    const myMark = room.role as 'X' | 'O'
+    const won = myMark === roomWinner
+    hub.addRecord({
+      gameKey: 'tic-tac-toe',
+      title: '井字棋',
+      outcome: won ? '你在在线对战中获胜' : '你在在线对战中失利',
+      detail: `模式：在线对战 · 对手：${room.players.host.id === online.user.id ? room.players.guest?.username ?? '等待加入' : room.players.host.username}`,
+    })
+    if (won) {
+      hub.updateLeaderboard(prev => ({ ...prev, ticTacToeWins: prev.ticTacToeWins + 1 }))
+    }
+  }, [hub, mode, online.activeRoom, online.user])
+
   return (
     <section
       id="tic-tac-toe"
@@ -421,6 +435,15 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
             }}
             icon={<Bot className="h-4 w-4" />}
             label="人机"
+          />
+          <ModeButton
+            active={mode === 'online'}
+            onClick={() => {
+              setMode('online')
+              reset()
+            }}
+            icon={<Users className="h-4 w-4" />}
+            label="在线"
           />
           <button
             type="button"
@@ -454,6 +477,162 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
         </div>
       ) : null}
 
+      {mode === 'online' ? (
+        <div className="mt-5 grid gap-4 xl:grid-cols-[0.95fr_1.05fr]">
+          <div className="space-y-4 rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+            {!online.user ? (
+              <div className="rounded-xl border border-amber-200/70 bg-amber-50/80 p-4 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
+                请先登录，再发起邀请或随机匹配在线玩家。
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-sm font-medium">在线大厅</div>
+                <div className="text-xs text-zinc-500 dark:text-zinc-400">邀请当前在线玩家，或直接进入随机匹配。</div>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={!online.user || Boolean(online.activeRoom)}
+                  onClick={() => void (online.queueing ? online.cancelRandomMatch() : online.startRandomMatch({}))}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-zinc-900 px-3 text-sm text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                >
+                  <Swords className="h-4 w-4" />
+                  {online.queueing ? '取消匹配' : '随机匹配'}
+                </button>
+              </div>
+            </div>
+
+            {online.error ? (
+              <div className="rounded-xl border border-rose-200/70 bg-rose-50/80 p-3 text-sm text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
+                {online.error}
+              </div>
+            ) : null}
+
+            {online.incomingInvites.length > 0 ? (
+              <div className="space-y-2">
+                <div className="text-sm font-medium">收到的邀请</div>
+                {online.incomingInvites.map(invite => (
+                  <div key={invite.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                    <div>
+                      <div className="font-medium">{invite.fromUsername}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">邀请你进行一局井字棋在线对战</div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void online.acceptInvite(invite.id)} className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs text-white dark:bg-zinc-50 dark:text-zinc-950">接受</button>
+                      <button type="button" onClick={() => void online.rejectInvite(invite.id)} className="rounded-lg border border-zinc-200/70 px-3 py-1.5 text-xs dark:border-zinc-800/70">拒绝</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="space-y-2">
+              <div className="text-sm font-medium">在线玩家</div>
+              {online.loading && online.onlineUsers.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-zinc-300/70 p-3 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                  正在加载在线玩家...
+                </div>
+              ) : online.onlineUsers.length > 0 ? (
+                online.onlineUsers.map(player => (
+                  <div key={player.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                    <div>
+                      <div className="font-medium">{player.username}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">{player.busy ? '对战中' : '可邀请'}</div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!online.user || player.busy || Boolean(online.activeRoom)}
+                      onClick={() => void online.sendInvite(player.id, {})}
+                      className="rounded-lg border border-zinc-200/70 px-3 py-1.5 text-xs transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:hover:bg-zinc-900"
+                    >
+                      邀请
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-xl border border-dashed border-zinc-300/70 p-3 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                  当前暂无其他在线玩家。
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+            {online.activeRoom ? (
+              (() => {
+                const room = online.activeRoom
+                const roomBoard = (room.state.board ?? []) as CellValue[]
+                const roomPositions = (room.state.positions ?? { X: [], O: [] }) as TicTacToePositions
+                const roomCurrentPlayer = String(room.state.currentPlayer ?? 'X') as TicTacToePlayer
+                const roomWinner = (room.state.winner ?? null) as TicTacToePlayer | null
+                const myMark = room.role as TicTacToePlayer
+                const canMove = room.status === 'playing' && roomCurrentPlayer === myMark
+                const oldestXOnline = roomPositions.X.length === 3 ? roomPositions.X[0] : null
+                const oldestOOnline = roomPositions.O.length === 3 ? roomPositions.O[0] : null
+                return (
+                  <div>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-lg font-semibold">在线对战房间</div>
+                        <div className="text-sm text-zinc-500 dark:text-zinc-400">
+                          你执 {myMark} · 对手 {room.players.host.id === online.user?.id ? room.players.guest?.username ?? '等待加入' : room.players.host.username}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => void online.roomAction(room.id, 'restart')} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                          <RotateCcw className="h-4 w-4" />
+                          再来一局
+                        </button>
+                        <button type="button" onClick={() => void online.leaveRoom(room.id)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/40">
+                          离开房间
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mb-4 text-sm font-medium text-zinc-700 dark:text-zinc-200">
+                      {roomWinner ? `胜者：${roomWinner}` : canMove ? `轮到你落子：${myMark}` : `等待对手：${roomCurrentPlayer}`}
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      {roomBoard.map((cell, idx) => {
+                        const willExpire = idx === oldestXOnline || idx === oldestOOnline
+                        const isCurrentPlayerOldest = (roomCurrentPlayer === 'X' && idx === oldestXOnline) || (roomCurrentPlayer === 'O' && idx === oldestOOnline)
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            disabled={Boolean(cell) || room.status !== 'playing' || !canMove}
+                            onClick={() => void online.roomAction(room.id, 'move', { index: idx })}
+                            className={[
+                              'aspect-square rounded-2xl border text-4xl font-semibold transition hover:scale-[1.02] hover:bg-zinc-50 disabled:cursor-not-allowed disabled:hover:scale-100',
+                              'dark:hover:bg-zinc-900',
+                              willExpire
+                                ? 'border-amber-300/80 bg-amber-50/80 text-zinc-900 opacity-65 dark:border-amber-700/70 dark:bg-amber-950/20 dark:text-zinc-100'
+                                : 'border-zinc-200/70 bg-white text-zinc-900 dark:border-zinc-800/70 dark:bg-zinc-950/60 dark:text-zinc-100',
+                              isCurrentPlayerOldest
+                                ? 'ring-2 ring-amber-300/70 ring-offset-2 ring-offset-white dark:ring-amber-500/60 dark:ring-offset-zinc-900'
+                                : '',
+                            ].join(' ')}
+                          >
+                            {cell}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="mt-4 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
+                      在线模式同样使用“三子轮换”规则，每方第四次落子时，最早的一颗会消失。
+                    </div>
+                  </div>
+                )
+              })()
+            ) : (
+              <div className="rounded-xl border border-dashed border-zinc-300/70 p-4 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                还没有进入在线房间。你可以邀请当前在线玩家，或直接使用随机匹配。
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="mt-5 rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">{statusText}</span>
@@ -511,6 +690,7 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
           </div>
         ) : null}
       </div>
+      )}
     </section>
   )
 }
