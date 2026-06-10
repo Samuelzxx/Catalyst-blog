@@ -250,30 +250,30 @@ export default function Home() {
           : 'border-zinc-200 bg-white/60 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-200'
 
   return (
-    <div className="space-y-10">
-      <section className="space-y-4">
+    <div className="space-y-8 md:space-y-10">
+      <section className="space-y-4 md:space-y-5">
         <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200/70 bg-white/70 px-3 py-1 text-xs text-zinc-600 dark:border-zinc-800/70 dark:bg-zinc-900/40 dark:text-zinc-300">
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
           写作、阅读、思考的地方
         </div>
-        <h1 className="font-['Fraunces'] text-4xl font-semibold leading-tight tracking-tight md:text-5xl">
+        <h1 className="font-['Fraunces'] text-3xl font-semibold leading-tight tracking-tight sm:text-4xl md:text-5xl">
           Catalyst的个人博客
         </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
+        <p className="max-w-2xl text-sm leading-7 text-zinc-600 dark:text-zinc-300">
           这里会记录技术、项目与一些不那么确定的想法。文章以 Markdown 写作，支持站内 Agent 对话辅助总结、解释与延伸阅读。
         </p>
         {canDirectEdit ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link
               to="/admin/editor"
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
             >
               <FilePlus2 className="h-4 w-4" />
               新建文章
             </Link>
             <Link
               to="/admin/posts"
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-zinc-200/70 bg-white/70 px-4 text-sm text-zinc-700 transition hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:hover:bg-zinc-950/50"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-zinc-200/70 bg-white/70 px-4 text-sm text-zinc-700 transition hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:hover:bg-zinc-950/50"
             >
               <Pencil className="h-4 w-4" />
               管理内容
@@ -282,7 +282,7 @@ export default function Home() {
         ) : null}
       </section>
 
-      <section className="grid gap-6 md:grid-cols-2 md:items-start">
+      <section className="grid gap-5 md:grid-cols-2 md:items-start md:gap-6">
         <div className="space-y-4">
           <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-4 shadow-sm backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-900/40">
             <div className="flex items-center gap-2">
@@ -295,17 +295,17 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               <input
                 value={q}
                 onChange={e => setQ(e.target.value)}
                 placeholder="输入关键词…"
-                className="h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none transition focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950/40 dark:focus:border-zinc-600"
+                className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none transition focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950/40 dark:focus:border-zinc-600"
               />
               <button
                 type="button"
                 onClick={() => void load({ q })}
-                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                className="inline-flex h-11 items-center justify-center whitespace-nowrap rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 sm:px-5 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
                 搜索
               </button>
@@ -330,11 +330,16 @@ export default function Home() {
                   <span className="text-zinc-800 dark:text-zinc-100">的运势</span>
                 </div>
 
-                <div className={cn('mt-3 text-center text-6xl font-semibold tracking-tight', fortuneAccentClass)}>
+                <div
+                  className={cn(
+                    'mt-3 text-center text-5xl font-semibold tracking-tight sm:text-6xl',
+                    fortuneAccentClass,
+                  )}
+                >
                   § {checkIn.fortune} §
                 </div>
 
-                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
                   <div className="space-y-3">
                     {checkIn.fortune === '大凶' ? (
                       <SpecialLine tone={fortuneKind} text="诸事不宜" />
@@ -367,14 +372,14 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={doCheckIn}
-                    className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
                   >
                     今日签到
                   </button>
                 ) : (
                   <Link
                     to="/admin/login"
-                    className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-50 dark:hover:bg-zinc-900/50"
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950/40 dark:text-zinc-50 dark:hover:bg-zinc-900/50"
                   >
                     登录后签到
                   </Link>
@@ -385,12 +390,12 @@ export default function Home() {
         </div>
 
         <div className="overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 p-4 shadow-sm backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-900/40">
-          <div className="relative flex h-[420px] items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-white/70 to-zinc-50/40 dark:from-zinc-950/40 dark:to-zinc-900/20">
+          <div className="relative flex h-[300px] items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-white/70 to-zinc-50/40 dark:from-zinc-950/40 dark:to-zinc-900/20 sm:h-[360px] md:h-[420px]">
             <div className="pointer-events-none absolute inset-0 opacity-[0.08] [background:radial-gradient(circle_at_20%_20%,#000_0,transparent_45%),radial-gradient(circle_at_80%_60%,#000_0,transparent_45%)] dark:opacity-[0.12]" />
             <img
               src={MASCOT_FULL_BODY_URL}
               alt="站娘全身立绘"
-              className="relative z-10 h-full w-full object-contain p-3"
+              className="relative z-10 h-full w-full object-contain p-2 sm:p-3"
               loading="lazy"
             />
           </div>
@@ -398,7 +403,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
           <TagPill
             active={!activeTag}
             onClick={() => {
@@ -444,16 +449,16 @@ export default function Home() {
             {items.map(p => (
               <div
                 key={p.id}
-                className="group relative overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 p-5 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-900/40 dark:hover:bg-zinc-900"
+                className="group relative overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md sm:p-5 dark:border-zinc-800/70 dark:bg-zinc-900/40 dark:hover:bg-zinc-900"
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start justify-between gap-3 sm:gap-4">
                   <Link to={`/post/${p.slug}`} className="min-w-0 flex-1 space-y-2">
-                    <div className="text-lg font-semibold leading-snug">{p.title}</div>
+                    <div className="text-base font-semibold leading-snug sm:text-lg">{p.title}</div>
                     <div className="text-sm text-zinc-600 dark:text-zinc-300">{p.excerpt}</div>
                   </Link>
                   <Link
                     to={`/post/${p.slug}`}
-                    className="mt-1 flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white/70 text-zinc-700 transition group-hover:border-zinc-300 group-hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:group-hover:border-zinc-700 dark:group-hover:bg-zinc-950/40"
+                    className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200/70 bg-white/70 text-zinc-700 transition group-hover:border-zinc-300 group-hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:group-hover:border-zinc-700 dark:group-hover:bg-zinc-950/40"
                   >
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
@@ -545,7 +550,7 @@ function TagPill({
       type="button"
       onClick={onClick}
       className={cn(
-        'rounded-full border px-3 py-1 text-xs transition',
+        'shrink-0 rounded-full border px-3 py-1.5 text-xs transition',
         active
           ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-950'
           : 'border-zinc-200/70 bg-white/70 text-zinc-600 hover:bg-white hover:text-zinc-950 dark:border-zinc-800/70 dark:bg-zinc-900/40 dark:text-zinc-300 dark:hover:bg-zinc-900 dark:hover:text-white',
