@@ -82,6 +82,12 @@ export default function SiteShell({ children }: Props) {
                     </Link>
                   </>
                 ) : null}
+                <Link
+                  to="/account"
+                  className="hidden rounded-md border border-zinc-200/70 bg-white/70 px-3 py-2 text-sm text-zinc-700 transition hover:bg-white md:inline-flex dark:border-zinc-800/70 dark:bg-zinc-900/60 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                >
+                  账号设置
+                </Link>
                 <span
                   className={cn(
                     'hidden rounded-full px-2 py-1 text-xs md:inline-flex',
@@ -164,6 +170,7 @@ export default function SiteShell({ children }: Props) {
               <MobileNavLink to="/admin/users">用户</MobileNavLink>
             </>
           ) : null}
+          {user ? <MobileNavLink to="/account">账号设置</MobileNavLink> : null}
         </nav>
 
         <div className="mt-6 space-y-3 border-t border-zinc-200/70 pt-4 dark:border-zinc-800/70">

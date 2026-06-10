@@ -9,6 +9,8 @@ export type User = {
   emailVerified: boolean
   emailVerifyTokenHash: string | null
   emailVerifyExpiresAt: string | null
+  passwordResetTokenHash: string | null
+  passwordResetExpiresAt: string | null
   mutedUntil: string | null
   createdAt: string
 }

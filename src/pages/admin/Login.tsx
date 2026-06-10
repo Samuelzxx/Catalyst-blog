@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { KeyRound } from 'lucide-react'
-import { apiFetch } from '@/lib/api'
+import { ApiError, apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 
 type AuthResponse = {
@@ -26,7 +26,9 @@ export default function AdminLogin() {
   const [account, setAccount] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [resendPending, setResendPending] = useState(false)
 
   useEffect(() => {
     if (!hydrated) hydrate()
@@ -36,6 +38,7 @@ export default function AdminLogin() {
 
   const submit = async () => {
     setError(null)
+    setVerifyNotice(null)
     setPending(true)
     try {
       const data = await apiFetch<AuthResponse>('/api/v1/auth/login', {
@@ -45,9 +48,29 @@ export default function AdminLogin() {
       setAuth(data.accessToken, data.user)
       navigate(from || '/admin/posts', { replace: true })
     } catch (e) {
-      setError(e instanceof Error ? e.message : '登录失败')
+      if (e instanceof ApiError && e.code === 40311) {
+        setVerifyNotice('邮箱未验证，请先激活账户。你可以直接重发激活邮件。')
+      } else {
+        setError(e instanceof Error ? e.message : '登录失败')
+      }
     } finally {
       setPending(false)
+    }
+  }
+
+  const resendVerify = async () => {
+    setError(null)
+    setResendPending(true)
+    try {
+      await apiFetch('/api/v1/auth/resend-verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ account }),
+      })
+      setVerifyNotice('激活邮件已重新发送，请检查邮箱。')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '发送失败')
+    } finally {
+      setResendPending(false)
     }
   }
 
@@ -88,6 +111,20 @@ export default function AdminLogin() {
             </div>
           ) : null}
 
+          {verifyNotice ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/40 dark:text-amber-100">
+              <div>{verifyNotice}</div>
+              <button
+                type="button"
+                disabled={resendPending || !account.trim()}
+                onClick={() => void resendVerify()}
+                className="mt-2 inline-flex h-9 items-center justify-center rounded-lg border border-amber-300 bg-white px-3 text-xs font-medium text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-amber-800 dark:bg-zinc-950/30 dark:text-amber-100 dark:hover:bg-amber-950/30"
+              >
+                {resendPending ? '发送中…' : '重发激活邮件'}
+              </button>
+            </div>
+          ) : null}
+
           <button
             type="button"
             disabled={pending || !account.trim() || !password}
@@ -101,6 +138,13 @@ export default function AdminLogin() {
             没有账号？{' '}
             <Link to="/admin/register" className="text-zinc-900 underline underline-offset-4 dark:text-zinc-50">
               去注册
+            </Link>
+          </div>
+
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">
+            忘记密码？{' '}
+            <Link to="/reset-password" className="text-zinc-900 underline underline-offset-4 dark:text-zinc-50">
+              通过邮件重置
             </Link>
           </div>
         </div>

@@ -41,3 +41,24 @@ export async function sendVerifyEmail(to: string, verifyUrl: string): Promise<vo
   })
 }
 
+export async function sendResetPasswordEmail(to: string, resetUrl: string): Promise<void> {
+  const cfg = getMailerConfig()
+  if (!cfg) {
+    throw new Error('MAILER_NOT_CONFIGURED')
+  }
+
+  const transporter = nodemailer.createTransport({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.port === 465,
+    auth: { user: cfg.user, pass: cfg.pass },
+  })
+
+  await transporter.sendMail({
+    from: cfg.from,
+    to,
+    subject: '重置你的密码',
+    text: `请打开链接重置密码：${resetUrl}`,
+    html: `<p>请点击链接重置密码：</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
+  })
+}

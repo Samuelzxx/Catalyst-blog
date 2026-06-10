@@ -22,21 +22,15 @@ import {
 import { Game2048Card, MinesweeperCard, SnakeCard } from './games/ArcadeCards'
 import { StockfishChessCard } from './games/StockfishChessCard'
 import {
-  defaultLeaderboard,
   formatPlayedAt,
   GameCover,
   GameHeader,
   LeaderboardCard,
-  LEADERBOARD_KEY,
   ModeButton,
-  readStorage,
-  RECENT_RECORDS_KEY,
-  randomId,
   StatPill,
-  type GameHubActions,
   type GameRecord,
-  type LeaderboardState,
-  writeStorage,
+  type GameHubActions,
+  useGameHub,
 } from './games/shared'
 
 type CellValue = 'X' | 'O' | null
@@ -164,37 +158,15 @@ function randomObstacleType() {
 }
 
 export default function Games() {
-  const [records, setRecords] = useState<GameRecord[]>(() => readStorage(RECENT_RECORDS_KEY, [] as GameRecord[]))
-  const [leaderboard, setLeaderboard] = useState<LeaderboardState>(() => readStorage(LEADERBOARD_KEY, defaultLeaderboard))
-
-  useEffect(() => {
-    writeStorage(RECENT_RECORDS_KEY, records)
-  }, [records])
-
-  useEffect(() => {
-    writeStorage(LEADERBOARD_KEY, leaderboard)
-  }, [leaderboard])
-
-  const addRecord = useCallback((record: Omit<GameRecord, 'id' | 'playedAt'>) => {
-    setRecords(prev => [
-      { ...record, id: randomId(), playedAt: new Date().toISOString() },
-      ...prev,
-    ].slice(0, 14))
-  }, [])
-
-  const updateLeaderboard = useCallback((recipe: (prev: LeaderboardState) => LeaderboardState) => {
-    setLeaderboard(prev => recipe(prev))
-  }, [])
-
-  const hub = useMemo<GameHubActions>(() => ({ addRecord, updateLeaderboard, leaderboard }), [addRecord, updateLeaderboard, leaderboard])
+  const { records, leaderboard, hub } = useGameHub()
 
   const covers = [
-    { href: '#tic-tac-toe', title: '井字棋', desc: '双人 / 人机 / 难度切换', badge: '脑力对决', tone: 'rose' as const },
-    { href: '#dino-jump', title: '小恐龙 Jump', desc: '二段跳 / 夜间模式 / 多种障碍', badge: '反应挑战', tone: 'emerald' as const },
-    { href: '#game-2048', title: '2048', desc: '数字合并冲刺更高方块', badge: '数字策略', tone: 'amber' as const },
-    { href: '#minesweeper', title: '扫雷', desc: '支持标旗与计时', badge: '经典益智', tone: 'sky' as const },
-    { href: '#snake', title: '贪吃蛇', desc: '键盘与移动端按钮都可玩', badge: '街机怀旧', tone: 'lime' as const },
-    { href: '#stockfish-chess', title: '国际象棋', desc: '站内直接对战 Stockfish，可选难度和时间', badge: '本地引擎', tone: 'violet' as const },
+    { to: '/games/tic-tac-toe', title: '井字棋', desc: '双人 / 人机 / 难度切换', badge: '脑力对决', tone: 'rose' as const },
+    { to: '/games/dino-jump', title: '小恐龙 Jump', desc: '二段跳 / 夜间模式 / 多种障碍', badge: '反应挑战', tone: 'emerald' as const },
+    { to: '/games/2048', title: '2048', desc: '数字合并冲刺更高方块', badge: '数字策略', tone: 'amber' as const },
+    { to: '/games/minesweeper', title: '扫雷', desc: '支持标旗与计时', badge: '经典益智', tone: 'sky' as const },
+    { to: '/games/snake', title: '贪吃蛇', desc: '键盘与移动端按钮都可玩', badge: '街机怀旧', tone: 'lime' as const },
+    { to: '/games/chess', title: '国际象棋', desc: '站内直接对战 Stockfish，可选难度和时间', badge: '本地引擎', tone: 'violet' as const },
   ]
 
   return (
@@ -212,7 +184,7 @@ export default function Games() {
 
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {covers.map(cover => (
-            <GameCover key={cover.href} {...cover} />
+            <GameCover key={cover.to} {...cover} />
           ))}
         </div>
 
@@ -275,7 +247,7 @@ export default function Games() {
   )
 }
 
-function TicTacToeCard({ hub }: { hub: GameHubActions }) {
+export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
   const [mode, setMode] = useState<TicTacToeMode>('pvp')
   const [difficulty, setDifficulty] = useState<TicTacToeDifficulty>('medium')
   const [board, setBoard] = useState<CellValue[]>(() => Array<CellValue>(9).fill(null))
@@ -452,7 +424,7 @@ function TicTacToeCard({ hub }: { hub: GameHubActions }) {
   )
 }
 
-function DinoJumpCard({ hub }: { hub: GameHubActions }) {
+export function DinoJumpCard({ hub }: { hub: GameHubActions }) {
   const arenaRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef<number | null>(null)
   const lastTimeRef = useRef<number | null>(null)

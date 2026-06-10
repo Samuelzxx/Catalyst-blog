@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 export type GameRecord = {
   id: string
@@ -53,6 +55,34 @@ export function writeStorage<T>(key: string, value: T) {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
+export function useGameHub() {
+  const [records, setRecords] = useState<GameRecord[]>(() => readStorage(RECENT_RECORDS_KEY, [] as GameRecord[]))
+  const [leaderboard, setLeaderboard] = useState<LeaderboardState>(() => readStorage(LEADERBOARD_KEY, defaultLeaderboard))
+
+  useEffect(() => {
+    writeStorage(RECENT_RECORDS_KEY, records)
+  }, [records])
+
+  useEffect(() => {
+    writeStorage(LEADERBOARD_KEY, leaderboard)
+  }, [leaderboard])
+
+  const addRecord = useCallback((record: Omit<GameRecord, 'id' | 'playedAt'>) => {
+    setRecords(prev => [
+      { ...record, id: randomId(), playedAt: new Date().toISOString() },
+      ...prev,
+    ].slice(0, 14))
+  }, [])
+
+  const updateLeaderboard = useCallback((recipe: (prev: LeaderboardState) => LeaderboardState) => {
+    setLeaderboard(prev => recipe(prev))
+  }, [])
+
+  const hub = useMemo<GameHubActions>(() => ({ addRecord, updateLeaderboard, leaderboard }), [addRecord, updateLeaderboard, leaderboard])
+
+  return { records, leaderboard, hub }
+}
+
 export function formatPlayedAt(iso: string) {
   return new Date(iso).toLocaleString('zh-CN', {
     month: '2-digit',
@@ -96,14 +126,14 @@ export function GameHeader({
 }
 
 export function GameCover({
-  href,
+  to,
   title,
   desc,
   badge,
   tone,
   children,
 }: {
-  href: string
+  to: string
   title: string
   desc: string
   badge: string
@@ -120,8 +150,8 @@ export function GameCover({
   }
 
   return (
-    <a
-      href={href}
+    <Link
+      to={to}
       className="group relative overflow-hidden rounded-3xl border border-zinc-200/70 bg-white/70 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-950/40"
     >
       <div className={`absolute inset-0 bg-gradient-to-br ${toneClass[tone]} opacity-[0.16] transition group-hover:opacity-[0.2]`} />
@@ -133,7 +163,7 @@ export function GameCover({
         <div className="text-2xl font-semibold">{title}</div>
         <p className="max-w-sm text-sm leading-6 text-zinc-600 dark:text-zinc-300">{desc}</p>
       </div>
-    </a>
+    </Link>
   )
 }
 

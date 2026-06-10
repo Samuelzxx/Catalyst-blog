@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { UserPlus } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
-import { useAuthStore } from '@/stores/authStore'
 
 type AuthResponse = {
   user: {
@@ -13,18 +12,12 @@ type AuthResponse = {
     emailVerified: boolean
     mutedUntil: string | null
   }
-  accessToken: string
   emailSent?: boolean
   emailVerifyUrl?: string
   devEmailVerifyToken?: string
 }
 
 export default function AdminRegister() {
-  const navigate = useNavigate()
-  const setAuth = useAuthStore(s => s.setAuth)
-  const hydrate = useAuthStore(s => s.hydrate)
-  const hydrated = useAuthStore(s => s.hydrated)
-
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -39,10 +32,6 @@ export default function AdminRegister() {
   } | null>(null)
   const [resendPending, setResendPending] = useState(false)
 
-  useEffect(() => {
-    if (!hydrated) hydrate()
-  }, [hydrated, hydrate])
-
   const resend = async () => {
     setError(null)
     setResendPending(true)
@@ -53,7 +42,7 @@ export default function AdminRegister() {
         emailVerifyUrl?: string
         devEmailVerifyToken?: string
         alreadyVerified?: boolean
-      }>('/api/v1/auth/resend-verify-email', { method: 'POST' })
+      }>('/api/v1/auth/resend-verify-email', { method: 'POST', body: JSON.stringify({ account: email }) })
       if (data.alreadyVerified) {
         setNotice({ emailSent: true, alreadyVerified: true })
         return
@@ -81,9 +70,8 @@ export default function AdminRegister() {
     try {
       const data = await apiFetch<AuthResponse>('/api/v1/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ username, email, password }),
+        body: JSON.stringify({ username, email, password, confirmPassword }),
       })
-      setAuth(data.accessToken, data.user)
       setNotice({
         emailSent: data.emailSent !== false,
         emailVerifyUrl: data.emailVerifyUrl,
@@ -166,10 +154,12 @@ export default function AdminRegister() {
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
-                  onClick={() => navigate('/admin/posts', { replace: true })}
+                  onClick={() => {
+                    window.location.href = '/admin/login'
+                  }}
                   className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
                 >
-                  进入后台
+                  去登录
                 </button>
                 <button
                   type="button"
@@ -205,6 +195,10 @@ export default function AdminRegister() {
           >
             {pending ? '注册中…' : '注册'}
           </button>
+
+          <div className="text-xs text-zinc-500 dark:text-zinc-400">
+            注册后需要先完成邮箱激活，再登录账户。
+          </div>
 
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             已有账号？{' '}

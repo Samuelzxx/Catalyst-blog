@@ -410,7 +410,7 @@ export default function Home() {
               站内小游戏
             </div>
             <h2 className="text-2xl font-semibold tracking-tight">想放松一下？</h2>
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">现在已经接入井字棋和小恐龙 Jump，可以直接在站内游玩。</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">现在可以从小游戏中心进入各个独立游戏页面，井字棋、小恐龙和国际象棋都能直接开玩。</p>
           </div>
           <Link
             to="/games"
@@ -423,7 +423,7 @@ export default function Home() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Link
-            to="/games#tic-tac-toe"
+            to="/games/tic-tac-toe"
             className="group relative overflow-hidden rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-900/40"
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(244,63,94,0.16),transparent_35%),linear-gradient(135deg,rgba(255,255,255,0.55),rgba(244,244,245,0.28))] dark:bg-[radial-gradient(circle_at_top_right,rgba(244,63,94,0.18),transparent_35%),linear-gradient(135deg,rgba(39,39,42,0.6),rgba(9,9,11,0.28))]" />
@@ -443,7 +443,7 @@ export default function Home() {
           </Link>
 
           <Link
-            to="/games#dino-jump"
+            to="/games/dino-jump"
             className="group relative overflow-hidden rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-900/40"
           >
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_35%),linear-gradient(135deg,rgba(255,255,255,0.55),rgba(244,244,245,0.28))] dark:bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.18),transparent_35%),linear-gradient(135deg,rgba(39,39,42,0.6),rgba(9,9,11,0.28))]" />
