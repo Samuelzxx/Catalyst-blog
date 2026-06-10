@@ -2,7 +2,7 @@ import { ChevronLeft, Gamepad2, Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { TicTacToeCard, DinoJumpCard } from './Games'
-import { Game2048Card, MinesweeperCard, SnakeCard } from './games/ArcadeCards'
+import { Game2048Card, MemoryMatchCard, MinesweeperCard } from './games/ArcadeCards'
 import { StockfishChessCard } from './games/StockfishChessCard'
 import { GameCover, LeaderboardCard, useGameHub } from './games/shared'
 
@@ -132,19 +132,19 @@ export function MinesweeperPage() {
   )
 }
 
-export function SnakePage() {
+export function MemoryPage() {
   const { hub, leaderboard } = useGameHub()
   return (
     <GameDetailLayout
-      title="贪吃蛇"
-      desc="单独进入贪吃蛇页面，键盘与触控都能玩。"
+      title="神经衰弱"
+      desc="单独进入神经衰弱页面，可在普通版与双重版之间切换，和电脑比拼记忆力。"
       tone="lime"
-      badge="街机怀旧"
-      statTitle="贪吃蛇最高分"
-      statValue={String(leaderboard.snakeBest)}
+      badge="记忆翻牌"
+      statTitle="神经衰弱胜局"
+      statValue={`${leaderboard.memoryWins} 场`}
       statIcon={<Trophy className="h-4 w-4" />}
     >
-      <SnakeCard hub={hub} />
+      <MemoryMatchCard hub={hub} />
     </GameDetailLayout>
   )
 }

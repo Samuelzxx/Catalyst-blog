@@ -16,7 +16,7 @@ export type LeaderboardState = {
   dinoBest: number
   tile2048Best: number
   minesweeperBestSeconds: number | null
-  snakeBest: number
+  memoryWins: number
   chessWins: number
 }
 
@@ -34,7 +34,7 @@ export const defaultLeaderboard: LeaderboardState = {
   dinoBest: 0,
   tile2048Best: 0,
   minesweeperBestSeconds: null,
-  snakeBest: 0,
+  memoryWins: 0,
   chessWins: 0,
 }
 
@@ -57,7 +57,14 @@ export function writeStorage<T>(key: string, value: T) {
 
 export function useGameHub() {
   const [records, setRecords] = useState<GameRecord[]>(() => readStorage(RECENT_RECORDS_KEY, [] as GameRecord[]))
-  const [leaderboard, setLeaderboard] = useState<LeaderboardState>(() => readStorage(LEADERBOARD_KEY, defaultLeaderboard))
+  const [leaderboard, setLeaderboard] = useState<LeaderboardState>(() => {
+    const raw = readStorage(LEADERBOARD_KEY, {} as Partial<LeaderboardState> & { snakeBest?: number })
+    return {
+      ...defaultLeaderboard,
+      ...raw,
+      memoryWins: typeof raw.memoryWins === 'number' ? raw.memoryWins : 0,
+    }
+  })
 
   useEffect(() => {
     writeStorage(RECENT_RECORDS_KEY, records)

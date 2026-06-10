@@ -5,6 +5,8 @@ import {
   ArrowBigRight,
   ArrowBigUp,
   Bomb,
+  Bot,
+  BrainCircuit,
   Grid2X2,
   Play,
   RotateCcw,
@@ -21,14 +23,29 @@ type MineCell = {
   flagged: boolean
   adjacent: number
 }
-type SnakePoint = { x: number; y: number }
-type SnakeDirection = 'up' | 'down' | 'left' | 'right'
+type MemoryMode = 'classic' | 'double'
+type MemoryDifficulty = 'easy' | 'medium' | 'hard'
+type MemoryTurn = 'player' | 'computer'
+type MemoryWinner = MemoryTurn | 'draw' | null
+type MemorySuit = 'spade' | 'heart' | 'club' | 'diamond'
+type MemoryCard = {
+  id: string
+  suit: MemorySuit
+  rank: number
+  pairKey: string
+  matched: boolean
+}
 
 const GAME_2048_SIZE = 4
 const MINES_ROWS = 8
 const MINES_COLS = 8
 const MINES_COUNT = 10
-const SNAKE_GRID = 14
+const MEMORY_SUITS: Array<{ suit: MemorySuit; symbol: string; label: string }> = [
+  { suit: 'spade', symbol: '♠', label: '黑桃' },
+  { suit: 'heart', symbol: '♥', label: '红桃' },
+  { suit: 'club', symbol: '♣', label: '梅花' },
+  { suit: 'diamond', symbol: '♦', label: '方块' },
+]
 
 function cloneMatrix(board: number[][]) {
   return board.map(row => [...row])
@@ -195,25 +212,95 @@ function isMinesweeperWon(board: MineCell[][]) {
   return board.every(row => row.every(cell => cell.mine || cell.revealed))
 }
 
-function randomSnakeFood(snake: SnakePoint[]) {
-  const occupied = new Set(snake.map(point => `${point.x}:${point.y}`))
-  const candidates: SnakePoint[] = []
-  for (let y = 0; y < SNAKE_GRID; y += 1) {
-    for (let x = 0; x < SNAKE_GRID; x += 1) {
-      if (!occupied.has(`${x}:${y}`)) candidates.push({ x, y })
-    }
+function shuffle<T>(items: T[]) {
+  const next = [...items]
+  for (let index = next.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1))
+    ;[next[index], next[swapIndex]] = [next[swapIndex], next[index]]
   }
-  return candidates[Math.floor(Math.random() * candidates.length)] ?? { x: 4, y: 4 }
+  return next
 }
 
-function oppositeDirection(direction: SnakeDirection) {
-  return direction === 'up'
-    ? 'down'
-    : direction === 'down'
-      ? 'up'
-      : direction === 'left'
-        ? 'right'
-        : 'left'
+function createMemoryDeck(mode: MemoryMode) {
+  const cards: MemoryCard[] = []
+
+  for (const { suit } of MEMORY_SUITS) {
+    for (let rank = 1; rank <= 13; rank += 1) {
+      const copies = mode === 'double' ? 2 : 1
+      for (let copy = 0; copy < copies; copy += 1) {
+        cards.push({
+          id: `${mode}-${suit}-${rank}-${copy}`,
+          suit,
+          rank,
+          pairKey: mode === 'classic' ? String(rank) : `${suit}-${rank}`,
+          matched: false,
+        })
+      }
+    }
+  }
+
+  return shuffle(cards)
+}
+
+function getMemoryRankLabel(rank: number) {
+  if (rank === 1) return 'A'
+  if (rank === 11) return 'J'
+  if (rank === 12) return 'Q'
+  if (rank === 13) return 'K'
+  return String(rank)
+}
+
+function getMemoryModeTitle(mode: MemoryMode) {
+  return mode === 'classic' ? '神经衰弱' : '双重神经衰弱'
+}
+
+function getMemoryMatchLabel(mode: MemoryMode) {
+  return mode === 'classic' ? '同点数即可配对' : '花色与点数都相同才算配对'
+}
+
+function getMemoryDifficultyLabel(difficulty: MemoryDifficulty) {
+  return difficulty === 'easy' ? '简单' : difficulty === 'medium' ? '普通' : '困难'
+}
+
+function getMemoryDifficultyLimit(difficulty: MemoryDifficulty) {
+  return difficulty === 'easy' ? 6 : difficulty === 'medium' ? 14 : Number.POSITIVE_INFINITY
+}
+
+function getMemoryDifficultyDesc(difficulty: MemoryDifficulty) {
+  return difficulty === 'easy'
+    ? '电脑只能记住最近少量翻开的牌，容易漏掉旧信息。'
+    : difficulty === 'medium'
+      ? '电脑会保留一部分历史记忆，攻守更平衡。'
+      : '电脑几乎不会忘牌，会积极利用所有记住的配对。'
+}
+
+function getMemoryFaceTheme(suit: MemorySuit) {
+  switch (suit) {
+    case 'heart':
+      return {
+        face: 'border-rose-300/70 bg-[linear-gradient(180deg,#fb7185,#e11d48_92%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_20px_rgba(136,19,55,0.28)]',
+        grain:
+          'bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.35),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.12),transparent_38%),repeating-linear-gradient(0deg,rgba(255,255,255,0.08)_0,rgba(255,255,255,0.08)_1px,transparent_1px,transparent_6px)]',
+      }
+    case 'diamond':
+      return {
+        face: 'border-amber-300/70 bg-[linear-gradient(180deg,#f59e0b,#d97706_92%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_20px_rgba(146,64,14,0.28)]',
+        grain:
+          'bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.32),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.11),transparent_38%),repeating-linear-gradient(0deg,rgba(255,255,255,0.07)_0,rgba(255,255,255,0.07)_1px,transparent_1px,transparent_6px)]',
+      }
+    case 'club':
+      return {
+        face: 'border-emerald-300/70 bg-[linear-gradient(180deg,#34d399,#059669_92%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_10px_20px_rgba(6,95,70,0.28)]',
+        grain:
+          'bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.3),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.1),transparent_38%),repeating-linear-gradient(0deg,rgba(255,255,255,0.07)_0,rgba(255,255,255,0.07)_1px,transparent_1px,transparent_6px)]',
+      }
+    default:
+      return {
+        face: 'border-slate-300/70 bg-[linear-gradient(180deg,#64748b,#334155_92%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_20px_rgba(15,23,42,0.32)]',
+        grain:
+          'bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.24),transparent_30%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.08),transparent_38%),repeating-linear-gradient(0deg,rgba(255,255,255,0.06)_0,rgba(255,255,255,0.06)_1px,transparent_1px,transparent_6px)]',
+      }
+  }
 }
 
 export function Game2048Card({ hub }: { hub: GameHubActions }) {
@@ -475,221 +562,440 @@ export function MinesweeperCard({ hub }: { hub: GameHubActions }) {
   )
 }
 
-export function SnakeCard({ hub }: { hub: GameHubActions }) {
-  const initialSnake: SnakePoint[] = [
-    { x: 6, y: 7 },
-    { x: 5, y: 7 },
-    { x: 4, y: 7 },
-  ]
-  const [snake, setSnake] = useState<SnakePoint[]>(initialSnake)
-  const [food, setFood] = useState<SnakePoint>(() => randomSnakeFood(initialSnake))
-  const [running, setRunning] = useState(false)
-  const [paused, setPaused] = useState(false)
-  const [gameOver, setGameOver] = useState(false)
-  const [score, setScore] = useState(0)
-  const directionRef = useRef<SnakeDirection>('right')
-  const nextDirectionRef = useRef<SnakeDirection>('right')
-  const snakeRef = useRef<SnakePoint[]>(initialSnake)
-  const foodRef = useRef<SnakePoint>(food)
+export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
+  const [mode, setMode] = useState<MemoryMode>('classic')
+  const [difficulty, setDifficulty] = useState<MemoryDifficulty>('medium')
+  const [cards, setCards] = useState<MemoryCard[]>(() => createMemoryDeck('classic'))
+  const [turn, setTurn] = useState<MemoryTurn>('player')
+  const [winner, setWinner] = useState<MemoryWinner>(null)
+  const [status, setStatus] = useState<'idle' | 'playing' | 'finished'>('idle')
+  const [revealed, setRevealed] = useState<number[]>([])
+  const [playerPairs, setPlayerPairs] = useState(0)
+  const [computerPairs, setComputerPairs] = useState(0)
+  const [message, setMessage] = useState('选择模式后开始，你和电脑轮流翻两张牌。')
+  const [lockBoard, setLockBoard] = useState(false)
+  const cardsRef = useRef(cards)
+  const playerPairsRef = useRef(0)
+  const computerPairsRef = useRef(0)
+  const knownRef = useRef<Record<number, string>>({})
+  const knownOrderRef = useRef<number[]>([])
   const recordedRef = useRef(false)
+  const timeoutsRef = useRef<number[]>([])
 
   useEffect(() => {
-    snakeRef.current = snake
-  }, [snake])
+    cardsRef.current = cards
+  }, [cards])
 
   useEffect(() => {
-    foodRef.current = food
-  }, [food])
-
-  const reset = () => {
-    const base = [
-      { x: 6, y: 7 },
-      { x: 5, y: 7 },
-      { x: 4, y: 7 },
-    ]
-    snakeRef.current = base
-    setSnake(base)
-    const nextFood = randomSnakeFood(base)
-    foodRef.current = nextFood
-    setFood(nextFood)
-    setRunning(false)
-    setPaused(false)
-    setGameOver(false)
-    setScore(0)
-    directionRef.current = 'right'
-    nextDirectionRef.current = 'right'
-    recordedRef.current = false
-  }
-
-  const begin = () => {
-    if (gameOver) reset()
-    setRunning(true)
-    setPaused(false)
-  }
-
-  const turn = (direction: SnakeDirection) => {
-    if (direction === oppositeDirection(directionRef.current)) return
-    nextDirectionRef.current = direction
-    if (!running) begin()
-  }
+    playerPairsRef.current = playerPairs
+  }, [playerPairs])
 
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const map: Record<string, SnakeDirection | undefined> = {
-        ArrowUp: 'up',
-        ArrowDown: 'down',
-        ArrowLeft: 'left',
-        ArrowRight: 'right',
-      }
-      const direction = map[event.key]
-      if (!direction) return
-      event.preventDefault()
-      turn(direction)
+    computerPairsRef.current = computerPairs
+  }, [computerPairs])
+
+  useEffect(() => {
+    const limit = getMemoryDifficultyLimit(difficulty)
+    while (knownOrderRef.current.length > limit) {
+      const removed = knownOrderRef.current.shift()
+      if (removed == null) break
+      if (!cardsRef.current[removed]?.matched) delete knownRef.current[removed]
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [difficulty])
+
+  useEffect(() => () => {
+    timeoutsRef.current.forEach(timer => window.clearTimeout(timer))
   }, [])
 
+  const clearTimers = () => {
+    timeoutsRef.current.forEach(timer => window.clearTimeout(timer))
+    timeoutsRef.current = []
+  }
+
+  const schedule = (callback: () => void, delay: number) => {
+    const timer = window.setTimeout(callback, delay)
+    timeoutsRef.current.push(timer)
+  }
+
+  const rememberCard = useCallback((index: number, deck: MemoryCard[]) => {
+    const card = deck[index]
+    if (!card || card.matched) return
+    knownRef.current[index] = card.pairKey
+    knownOrderRef.current = [...knownOrderRef.current.filter(item => item !== index), index]
+
+    const limit = getMemoryDifficultyLimit(difficulty)
+    while (knownOrderRef.current.length > limit) {
+      const removed = knownOrderRef.current.shift()
+      if (removed == null) break
+      if (!deck[removed]?.matched) delete knownRef.current[removed]
+    }
+  }, [difficulty])
+
+  const forgetCards = useCallback((indexes: number[]) => {
+    for (const index of indexes) {
+      delete knownRef.current[index]
+      knownOrderRef.current = knownOrderRef.current.filter(item => item !== index)
+    }
+  }, [])
+
+  const resetBoard = useCallback((nextMode: MemoryMode, nextStatus: 'idle' | 'playing') => {
+    clearTimers()
+    const nextCards = createMemoryDeck(nextMode)
+    cardsRef.current = nextCards
+    knownRef.current = {}
+    knownOrderRef.current = []
+    recordedRef.current = false
+    playerPairsRef.current = 0
+    computerPairsRef.current = 0
+    setCards(nextCards)
+    setTurn('player')
+    setWinner(null)
+    setStatus(nextStatus)
+    setRevealed([])
+    setPlayerPairs(0)
+    setComputerPairs(0)
+    setLockBoard(false)
+    setMessage(nextStatus === 'playing' ? '对局开始，轮到你先翻牌。' : '选择模式后开始，你和电脑轮流翻两张牌。')
+  }, [])
+
+  const finishRound = useCallback((nextPlayerPairs: number, nextComputerPairs: number) => {
+    const finalWinner =
+      nextPlayerPairs === nextComputerPairs
+        ? 'draw'
+        : nextPlayerPairs > nextComputerPairs
+          ? 'player'
+          : 'computer'
+
+    setWinner(finalWinner)
+    setStatus('finished')
+    setLockBoard(false)
+    setTurn('player')
+    setRevealed([])
+    setMessage(
+      finalWinner === 'player'
+        ? '你赢下了这盘记忆对决。'
+        : finalWinner === 'computer'
+          ? '电脑赢下了这盘记忆对决。'
+          : '双方打成平手。',
+    )
+  }, [])
+
+  const resolveMatch = useCallback((first: number, second: number, owner: MemoryTurn) => {
+    const current = cardsRef.current
+    const nextCards = current.map((card, index) => (
+      index === first || index === second ? { ...card, matched: true } : card
+    ))
+    cardsRef.current = nextCards
+    setCards(nextCards)
+    forgetCards([first, second])
+
+    const nextPlayerPairs = owner === 'player' ? playerPairsRef.current + 1 : playerPairsRef.current
+    const nextComputerPairs = owner === 'computer' ? computerPairsRef.current + 1 : computerPairsRef.current
+    playerPairsRef.current = nextPlayerPairs
+    computerPairsRef.current = nextComputerPairs
+    setPlayerPairs(nextPlayerPairs)
+    setComputerPairs(nextComputerPairs)
+
+    if (nextCards.every(card => card.matched)) {
+      finishRound(nextPlayerPairs, nextComputerPairs)
+      return
+    }
+
+    setRevealed([])
+    setTurn(owner)
+    setLockBoard(false)
+    setMessage(owner === 'player' ? '配对成功，你继续翻牌。' : '电脑配对成功，继续行动。')
+  }, [finishRound, forgetCards])
+
+  const getKnownPair = useCallback((deck: MemoryCard[]) => {
+    const groups: Record<string, number[]> = {}
+    for (const [key, value] of Object.entries(knownRef.current)) {
+      const index = Number(key)
+      if (!deck[index] || deck[index].matched) continue
+      ;(groups[value] ??= []).push(index)
+    }
+    return Object.values(groups).find(group => group.length >= 2) ?? null
+  }, [])
+
+  const getKnownMatch = useCallback((deck: MemoryCard[], index: number) => {
+    const source = deck[index]
+    if (!source) return undefined
+    return Object.keys(knownRef.current)
+      .map(Number)
+      .find(candidate => candidate !== index && !deck[candidate]?.matched && knownRef.current[candidate] === source.pairKey)
+  }, [])
+
+  const pickRandomCard = useCallback((deck: MemoryCard[], exclude: number[] = [], preferUnknown = true) => {
+    const available = deck
+      .map((card, index) => (!card.matched && !exclude.includes(index) ? index : -1))
+      .filter(index => index >= 0)
+    if (available.length === 0) return undefined
+    const unknown = available.filter(index => knownRef.current[index] == null)
+    const source = preferUnknown && unknown.length > 0 ? unknown : available
+    return source[Math.floor(Math.random() * source.length)]
+  }, [])
+
+  const startGame = useCallback(() => {
+    resetBoard(mode, 'playing')
+  }, [mode, resetBoard])
+
+  const selectPlayerCard = (index: number) => {
+    const deck = cardsRef.current
+    const card = deck[index]
+    if (!card || status !== 'playing' || turn !== 'player' || lockBoard || card.matched || revealed.includes(index) || revealed.length >= 2) return
+    rememberCard(index, deck)
+    setRevealed(prev => [...prev, index])
+  }
+
   useEffect(() => {
-    if (!running || paused || gameOver) return
-    const timer = window.setInterval(() => {
-      const current = snakeRef.current
-      const direction = nextDirectionRef.current
-      directionRef.current = direction
-      const head = current[0]
-      const nextHead =
-        direction === 'up'
-          ? { x: head.x, y: head.y - 1 }
-          : direction === 'down'
-            ? { x: head.x, y: head.y + 1 }
-            : direction === 'left'
-              ? { x: head.x - 1, y: head.y }
-              : { x: head.x + 1, y: head.y }
+    if (status !== 'playing' || turn !== 'player' || lockBoard || revealed.length !== 2) return
+    const [first, second] = revealed
+    const deck = cardsRef.current
+    if (!deck[first] || !deck[second]) return
+    setLockBoard(true)
 
-      const collision =
-        nextHead.x < 0 ||
-        nextHead.x >= SNAKE_GRID ||
-        nextHead.y < 0 ||
-        nextHead.y >= SNAKE_GRID ||
-        current.some(part => part.x === nextHead.x && part.y === nextHead.y)
+    if (deck[first].pairKey === deck[second].pairKey) {
+      schedule(() => resolveMatch(first, second, 'player'), 700)
+      return
+    }
 
-      if (collision) {
-        setRunning(false)
-        setGameOver(true)
+    schedule(() => {
+      setRevealed([])
+      setTurn('computer')
+      setLockBoard(false)
+      setMessage('没有配对成功，轮到电脑。')
+    }, 1000)
+  }, [lockBoard, revealed, resolveMatch, status, turn])
+
+  useEffect(() => {
+    if (status !== 'playing' || turn !== 'computer' || lockBoard || revealed.length !== 0) return
+
+    const deck = cardsRef.current
+    const rememberedPair = getKnownPair(deck)
+    const first = rememberedPair?.[0] ?? pickRandomCard(deck, [], true)
+    if (first == null) return
+
+    setLockBoard(true)
+    rememberCard(first, deck)
+    setRevealed([first])
+    setMessage(rememberedPair ? '电脑记住了一组牌，准备收下这分。' : '电脑正在回忆你翻过的牌。')
+
+    schedule(() => {
+      const latestDeck = cardsRef.current
+      const second = rememberedPair?.[1]
+        ?? getKnownMatch(latestDeck, first)
+        ?? pickRandomCard(latestDeck, [first], true)
+        ?? pickRandomCard(latestDeck, [first], false)
+
+      if (second == null) {
+        setRevealed([])
+        setTurn('player')
+        setLockBoard(false)
         return
       }
 
-      const ate = nextHead.x === foodRef.current.x && nextHead.y === foodRef.current.y
-      const nextSnake = ate ? [nextHead, ...current] : [nextHead, ...current.slice(0, -1)]
-      snakeRef.current = nextSnake
-      setSnake(nextSnake)
+      rememberCard(second, latestDeck)
+      setRevealed([first, second])
 
-      if (ate) {
-        setScore(prev => {
-          const next = prev + 1
-          hub.updateLeaderboard(state => ({ ...state, snakeBest: Math.max(state.snakeBest, next) }))
-          return next
-        })
-        const nextFood = randomSnakeFood(nextSnake)
-        foodRef.current = nextFood
-        setFood(nextFood)
-      }
-    }, 150)
-
-    return () => window.clearInterval(timer)
-  }, [gameOver, hub, paused, running])
+      schedule(() => {
+        const current = cardsRef.current
+        if (current[first]?.pairKey === current[second]?.pairKey) {
+          resolveMatch(first, second, 'computer')
+        } else {
+          setRevealed([])
+          setTurn('player')
+          setLockBoard(false)
+          setMessage('电脑没有配对成功，轮到你了。')
+        }
+      }, 900)
+    }, 700)
+  }, [getKnownMatch, getKnownPair, lockBoard, pickRandomCard, rememberCard, resolveMatch, revealed.length, status, turn])
 
   useEffect(() => {
-    if (!gameOver || recordedRef.current) return
+    if (status !== 'finished' || recordedRef.current || winner == null) return
     recordedRef.current = true
+
+    if (winner === 'player') {
+      hub.updateLeaderboard(state => ({ ...state, memoryWins: state.memoryWins + 1 }))
+    }
+
     hub.addRecord({
-      gameKey: 'snake',
-      title: '贪吃蛇',
-      outcome: `本局得分 ${score}`,
-      detail: `蛇身长度 ${snake.length}`,
+      gameKey: 'memory-match',
+      title: getMemoryModeTitle(mode),
+      outcome: winner === 'player' ? '战胜电脑' : winner === 'computer' ? '不敌电脑' : '双方战平',
+      detail: `你 ${playerPairsRef.current} : ${computerPairsRef.current} 电脑`,
     })
-  }, [gameOver, hub, score, snake.length])
+  }, [hub, mode, status, winner])
+
+  const totalPairs = cards.length / 2
+  const isDoubleMode = mode === 'double'
+  const boardGridTemplate = isDoubleMode
+    ? 'repeat(auto-fit, minmax(clamp(2.2rem, 3.6vw, 3.5rem), 1fr))'
+    : 'repeat(auto-fit, minmax(clamp(3.2rem, 5.2vw, 4.6rem), 1fr))'
 
   return (
     <section
-      id="snake"
+      id="memory-match"
       className="scroll-mt-24 rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-900/40"
     >
-      <GameHeader title="贪吃蛇" badge="街机怀旧" desc="支持方向键和移动端按钮，吃到越多果实分数越高。" tone="lime" />
+      <GameHeader
+        title="神经衰弱"
+        badge="记忆翻牌"
+        desc="基于你提供的 C++ 规则重做为站内可视化版本，支持普通神经衰弱与双重神经衰弱两种人机模式。"
+        tone="lime"
+      />
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          <StatPill icon={<Zap className="h-3.5 w-3.5" />} label={`得分 ${score}`} />
-          <StatPill icon={<Trophy className="h-3.5 w-3.5" />} label={`最好 ${hub.leaderboard.snakeBest}`} />
+          <ModeButton active={mode === 'classic'} onClick={() => { setMode('classic'); resetBoard('classic', 'idle') }} label="神经衰弱" icon={<BrainCircuit className="h-4 w-4" />} />
+          <ModeButton active={mode === 'double'} onClick={() => { setMode('double'); resetBoard('double', 'idle') }} label="双重神经衰弱" icon={<Grid2X2 className="h-4 w-4" />} />
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={begin}
+            onClick={startGame}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
           >
             <Play className="h-4 w-4" />
-            {running ? '继续前进' : '开始'}
+            {status === 'playing' ? '重新开局' : '开始对局'}
           </button>
           <button
             type="button"
-            onClick={() => setPaused(prev => !prev)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
-          >
-            <Play className="h-4 w-4" />
-            {paused ? '继续' : '暂停'}
-          </button>
-          <button
-            type="button"
-            onClick={reset}
+            onClick={() => resetBoard(mode, 'idle')}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
           >
             <RotateCcw className="h-4 w-4" />
-            重置
+            重置牌局
           </button>
         </div>
       </div>
 
-      <div className="mt-5 rounded-3xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
-        <div className="grid grid-cols-14 gap-1">
-          {Array.from({ length: SNAKE_GRID * SNAKE_GRID }, (_, index) => {
-            const x = index % SNAKE_GRID
-            const y = Math.floor(index / SNAKE_GRID)
-            const isHead = snake[0]?.x === x && snake[0]?.y === y
-            const isBody = snake.some(part => part.x === x && part.y === y)
-            const isFood = food.x === x && food.y === y
+      <div className="mt-3 flex flex-wrap gap-2">
+        <ModeButton active={difficulty === 'easy'} onClick={() => setDifficulty('easy')} label="简单" icon={<Bot className="h-4 w-4" />} />
+        <ModeButton active={difficulty === 'medium'} onClick={() => setDifficulty('medium')} label="普通" icon={<Bot className="h-4 w-4" />} />
+        <ModeButton active={difficulty === 'hard'} onClick={() => setDifficulty('hard')} label="困难" icon={<Bot className="h-4 w-4" />} />
+      </div>
 
-            return (
-              <div
-                key={index}
-                className={`aspect-square rounded-[6px] border ${
-                  isHead
-                    ? 'border-lime-300 bg-lime-500 dark:border-lime-700 dark:bg-lime-400'
-                    : isBody
-                      ? 'border-lime-200 bg-lime-200 dark:border-lime-900/40 dark:bg-lime-900/50'
-                      : isFood
-                        ? 'border-rose-300 bg-rose-400 dark:border-rose-900/40 dark:bg-rose-500'
-                        : 'border-zinc-200/70 bg-white/70 dark:border-zinc-800/70 dark:bg-zinc-950/40'
-                }`}
-              />
-            )
-          })}
-        </div>
+      <div className="mt-5 flex flex-wrap gap-2">
+        <StatPill icon={<BrainCircuit className="h-3.5 w-3.5" />} label={getMemoryMatchLabel(mode)} />
+        <StatPill icon={<Bot className="h-3.5 w-3.5" />} label={`难度 ${getMemoryDifficultyLabel(difficulty)}`} />
+        <StatPill icon={<Trophy className="h-3.5 w-3.5" />} label={`胜局 ${hub.leaderboard.memoryWins}`} />
+        <StatPill icon={<Zap className="h-3.5 w-3.5" />} label={`进度 ${playerPairs + computerPairs}/${totalPairs}`} />
+      </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:max-w-[220px]">
-          <div />
-          <ActionButton onClick={() => turn('up')} label="上" icon={<ArrowBigUp className="h-4 w-4" />} />
-          <div />
-          <ActionButton onClick={() => turn('left')} label="左" icon={<ArrowBigLeft className="h-4 w-4" />} />
-          <ActionButton onClick={() => turn('down')} label="下" icon={<ArrowBigDown className="h-4 w-4" />} />
-          <ActionButton onClick={() => turn('right')} label="右" icon={<ArrowBigRight className="h-4 w-4" />} />
-        </div>
-
-        {gameOver ? (
-          <div className="mt-4 rounded-2xl border border-zinc-200/70 bg-white/70 p-4 text-sm text-zinc-700 dark:border-zinc-800/70 dark:bg-zinc-950/50 dark:text-zinc-200">
-            撞到了，当前得分 {score}。
+      <div className={`mt-5 grid gap-5 ${isDoubleMode ? 'grid-cols-1' : 'xl:grid-cols-[0.32fr_0.68fr]'}`}>
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
+            <div className="text-sm font-medium text-zinc-700 dark:text-zinc-200">对局信息</div>
+            <div className="mt-3 space-y-3 text-sm text-zinc-600 dark:text-zinc-300">
+              <div className="flex items-center justify-between gap-3">
+                <span>当前模式</span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">{getMemoryModeTitle(mode)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span>当前回合</span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">{turn === 'player' ? '你' : '电脑'}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span>你的配对</span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">{playerPairs}</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span>电脑配对</span>
+                <span className="font-medium text-zinc-900 dark:text-zinc-100">{computerPairs}</span>
+              </div>
+            </div>
           </div>
-        ) : null}
+
+          <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-4 text-sm text-zinc-700 dark:border-zinc-800/70 dark:bg-zinc-950/50 dark:text-zinc-200">
+            <div className="flex items-center gap-2 font-medium">
+              <Bot className="h-4 w-4" />
+              电脑规则
+            </div>
+            <p className="mt-2 leading-6 text-zinc-600 dark:text-zinc-300">
+              {getMemoryDifficultyDesc(difficulty)} 普通版会优先寻找同点数，双重版会优先寻找完全相同的一对。
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-lime-200/70 bg-lime-50/80 p-4 text-sm text-lime-800 dark:border-lime-900/40 dark:bg-lime-950/30 dark:text-lime-200">
+            {message}
+          </div>
+        </div>
+
+        <div className={`rounded-3xl border border-zinc-200/70 bg-zinc-50/80 dark:border-zinc-800/70 dark:bg-zinc-950/40 ${isDoubleMode ? 'p-3 sm:p-4' : 'p-4'}`}>
+          <div
+            className="grid gap-2"
+            style={{ gridTemplateColumns: boardGridTemplate }}
+          >
+            {cards.map((card, index) => {
+              const faceUp = card.matched || revealed.includes(index)
+              const faceTheme = getMemoryFaceTheme(card.suit)
+              const rankLabel = getMemoryRankLabel(card.rank)
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={() => selectPlayerCard(index)}
+                  disabled={status !== 'playing' || turn !== 'player' || lockBoard || card.matched || revealed.includes(index)}
+                  className={`group relative aspect-[3/4] rounded-2xl text-left transition-transform duration-200 [perspective:900px] ${
+                    faceUp
+                      ? 'shadow-md'
+                      : 'hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 disabled:cursor-not-allowed disabled:hover:translate-y-0'
+                  } ${card.matched ? 'ring-2 ring-lime-300/70 dark:ring-lime-700/60' : ''}`}
+                >
+                  <div
+                    className="relative h-full w-full transition-transform duration-500 ease-out [transform-style:preserve-3d]"
+                    style={{ transform: faceUp ? 'rotateY(180deg)' : 'rotateY(0deg)' }}
+                  >
+                    <div
+                      className="absolute inset-0 overflow-hidden rounded-[15px] border border-white/40 bg-[linear-gradient(135deg,#a11d33,#7f1025_48%,#aa2038)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_24px_rgba(15,23,42,0.2)]"
+                      style={{ backfaceVisibility: 'hidden' }}
+                    >
+                      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(255,255,255,0.22),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(255,255,255,0.1),transparent_28%),repeating-linear-gradient(45deg,rgba(255,255,255,0.06)_0,rgba(255,255,255,0.06)_7px,transparent_7px,transparent_14px)]" />
+                      <div className="absolute inset-[6px] rounded-[11px] border border-white/55" />
+                      <div className="absolute inset-[12px] rounded-[8px] border border-white/20" />
+                      <div className="absolute inset-0 flex items-center justify-center">
+                        <div className="grid h-[clamp(2.9rem,54%,4.3rem)] w-[clamp(2.9rem,54%,4.3rem)] rotate-45 place-items-center border border-white/45 bg-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] backdrop-blur-[1px]">
+                          <span className="-rotate-45 text-[clamp(1.1rem,10vw,1.8rem)] font-semibold tracking-[0.14em] text-white/90">
+                            A
+                          </span>
+                        </div>
+                      </div>
+                      <div className="pointer-events-none absolute inset-y-[18%] left-1/2 w-px -translate-x-1/2 bg-white/20" />
+                      <div className="pointer-events-none absolute inset-x-[18%] top-1/2 h-px -translate-y-1/2 bg-white/20" />
+                    </div>
+
+                    <div
+                      className={`absolute inset-0 overflow-hidden rounded-[15px] ${faceTheme.face}`}
+                      style={{ transform: 'rotateY(180deg)', backfaceVisibility: 'hidden' }}
+                    >
+                      <div className={`pointer-events-none absolute inset-0 ${faceTheme.grain}`} />
+                      <div className="absolute inset-[6px] rounded-[11px] border border-white/35" />
+                      <div className="relative flex h-full items-center justify-center p-[clamp(0.35rem,6%,0.65rem)] text-white">
+                        <span
+                          className="font-serif font-semibold tracking-[0.04em] drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]"
+                          style={{ fontSize: isDoubleMode ? 'clamp(1rem, 9vw, 1.7rem)' : 'clamp(1.55rem, 14vw, 2.5rem)' }}
+                        >
+                          {rankLabel}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {status === 'finished' ? (
+            <div className="mt-4 rounded-2xl border border-zinc-200/70 bg-white/70 p-4 text-sm text-zinc-700 dark:border-zinc-800/70 dark:bg-zinc-950/50 dark:text-zinc-200">
+              {winner === 'player'
+                ? `你以 ${playerPairs}:${computerPairs} 赢下了这盘 ${getMemoryModeTitle(mode)}。`
+                : winner === 'computer'
+                  ? `电脑以 ${computerPairs}:${playerPairs} 获胜，再来一局试试记忆力。`
+                  : `这盘双方 ${playerPairs}:${computerPairs} 战平。`}
+            </div>
+          ) : null}
+        </div>
       </div>
     </section>
   )

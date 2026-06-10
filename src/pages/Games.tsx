@@ -19,7 +19,7 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react'
-import { Game2048Card, MinesweeperCard, SnakeCard } from './games/ArcadeCards'
+import { Game2048Card, MemoryMatchCard, MinesweeperCard } from './games/ArcadeCards'
 import { StockfishChessCard } from './games/StockfishChessCard'
 import {
   formatPlayedAt,
@@ -230,7 +230,7 @@ export default function Games() {
     { to: '/games/dino-jump', title: '小恐龙 Jump', desc: '二段跳 / 夜间模式 / 多种障碍', badge: '反应挑战', tone: 'emerald' as const },
     { to: '/games/2048', title: '2048', desc: '数字合并冲刺更高方块', badge: '数字策略', tone: 'amber' as const },
     { to: '/games/minesweeper', title: '扫雷', desc: '支持标旗与计时', badge: '经典益智', tone: 'sky' as const },
-    { to: '/games/snake', title: '贪吃蛇', desc: '键盘与移动端按钮都可玩', badge: '街机怀旧', tone: 'lime' as const },
+    { to: '/games/memory', title: '神经衰弱', desc: '普通版 / 双重版切换，与电脑比记忆力', badge: '记忆翻牌', tone: 'lime' as const },
     { to: '/games/chess', title: '国际象棋', desc: '站内直接对战 Stockfish，可选难度和时间', badge: '本地引擎', tone: 'violet' as const },
   ]
 
@@ -264,7 +264,7 @@ export default function Games() {
               <LeaderboardCard title="恐龙最高分" value={String(leaderboard.dinoBest)} icon={<Rabbit className="h-4 w-4" />} />
               <LeaderboardCard title="2048 最高块" value={leaderboard.tile2048Best ? String(leaderboard.tile2048Best) : '暂无'} icon={<Grid2X2 className="h-4 w-4" />} />
               <LeaderboardCard title="扫雷最快" value={leaderboard.minesweeperBestSeconds == null ? '暂无' : `${leaderboard.minesweeperBestSeconds}s`} icon={<Bomb className="h-4 w-4" />} />
-              <LeaderboardCard title="贪吃蛇最高分" value={String(leaderboard.snakeBest)} icon={<Zap className="h-4 w-4" />} />
+              <LeaderboardCard title="神经衰弱胜局" value={`${leaderboard.memoryWins} 场`} icon={<Zap className="h-4 w-4" />} />
               <LeaderboardCard title="国际象棋胜场" value={`${leaderboard.chessWins} 场`} icon={<Shield className="h-4 w-4" />} />
             </div>
           </div>
@@ -305,7 +305,7 @@ export default function Games() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
-        <SnakeCard hub={hub} />
+        <MemoryMatchCard hub={hub} />
         <StockfishChessCard hub={hub} />
       </div>
     </div>

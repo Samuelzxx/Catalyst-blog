@@ -7,7 +7,7 @@ import Agent from '@/pages/Agent'
 import About from '@/pages/About'
 import AccountSettings from '@/pages/AccountSettings'
 import Games from '@/pages/Games'
-import { ChessPage, DinoJumpPage, Game2048Page, MinesweeperPage, SnakePage, TicTacToePage } from '@/pages/GameDetails'
+import { ChessPage, DinoJumpPage, Game2048Page, MemoryPage, MinesweeperPage, TicTacToePage } from '@/pages/GameDetails'
 import Messages from '@/pages/Messages'
 import ResetPassword from '@/pages/ResetPassword'
 import VerifyEmail from '@/pages/VerifyEmail'
@@ -43,7 +43,8 @@ export default function App() {
           <Route path="/games/dino-jump" element={<DinoJumpPage />} />
           <Route path="/games/2048" element={<Game2048Page />} />
           <Route path="/games/minesweeper" element={<MinesweeperPage />} />
-          <Route path="/games/snake" element={<SnakePage />} />
+          <Route path="/games/memory" element={<MemoryPage />} />
+          <Route path="/games/snake" element={<Navigate to="/games/memory" replace />} />
           <Route path="/games/chess" element={<ChessPage />} />
           <Route path="/messages" element={<Messages />} />
           <Route path="/account" element={<AccountSettings />} />
