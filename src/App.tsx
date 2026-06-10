@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import SiteShell from '@/components/SiteShell'
+import { apiFetch } from '@/lib/api'
 import Home from '@/pages/Home'
 import Post from '@/pages/Post'
 import Agent from '@/pages/Agent'
@@ -22,6 +23,7 @@ export default function App() {
   const hydrate = useAuthStore(s => s.hydrate)
   const hydrated = useAuthStore(s => s.hydrated)
   const refreshMe = useAuthStore(s => s.refreshMe)
+  const user = useAuthStore(s => s.user)
 
   useEffect(() => {
     if (!hydrated) hydrate()
@@ -30,6 +32,24 @@ export default function App() {
   useEffect(() => {
     if (hydrated) void refreshMe()
   }, [hydrated, refreshMe])
+
+  useEffect(() => {
+    if (!hydrated || !user) return
+
+    const heartbeat = () => apiFetch<{ ok: true }>('/api/v1/games/presence/heartbeat', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }).catch(() => undefined)
+
+    void heartbeat()
+    const timer = window.setInterval(() => {
+      void heartbeat()
+    }, 15_000)
+
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [hydrated, user])
 
   return (
     <Router>

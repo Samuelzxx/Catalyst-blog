@@ -159,12 +159,24 @@ router.get('/lobby/:gameKey', requireAuth, async (req: Request, res: Response): 
 
   ok(res, {
     onlineUsers: presences
-      .map(item => byId.get(item.userId))
-      .filter((item): item is NonNullable<typeof item> => Boolean(item) && item.id !== userId)
+      .filter(item => item.userId !== userId)
+      .map(item => {
+        const user = byId.get(item.userId)
+        if (!user) return null
+        return {
+          id: user.id,
+          username: user.username,
+          busy: busyUserIds.has(user.id),
+          lastHeartbeatAt: item.updatedAt,
+        }
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+      .sort((a, b) => Date.parse(b.lastHeartbeatAt) - Date.parse(a.lastHeartbeatAt))
       .map(user => ({
         id: user.id,
         username: user.username,
-        busy: busyUserIds.has(user.id),
+        busy: user.busy,
+        lastHeartbeatAt: user.lastHeartbeatAt,
       })),
     incomingInvites: invites
       .filter(invite => invite.gameKey === gameKey && invite.status === 'pending' && invite.toUserId === userId)

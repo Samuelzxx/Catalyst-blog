@@ -8,6 +8,7 @@ type LobbyUser = {
   id: string
   username: string
   busy: boolean
+  lastHeartbeatAt: string
 }
 
 type IncomingInvite = {
@@ -47,6 +48,20 @@ type LobbyPayload = {
   outgoingInvites: OutgoingInvite[]
   activeRoom: OnlineRoomView | null
   queueing: boolean
+}
+
+export function formatHeartbeatTime(iso: string) {
+  const timestamp = Date.parse(iso)
+  if (!timestamp) return '心跳时间未知'
+
+  const diffSeconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
+  if (diffSeconds < 5) return '刚刚在线'
+  if (diffSeconds < 60) return `${diffSeconds} 秒前心跳`
+
+  const diffMinutes = Math.floor(diffSeconds / 60)
+  if (diffMinutes < 60) return `${diffMinutes} 分钟前心跳`
+
+  return `最后心跳 ${new Date(timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
 }
 
 export function useOnlineGame(gameKey: MultiplayerGameKey, enabled: boolean) {

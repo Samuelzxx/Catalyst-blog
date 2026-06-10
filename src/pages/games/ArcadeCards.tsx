@@ -19,7 +19,7 @@ import {
 import { apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 import { ActionButton, GameHeader, ModeButton, StatPill, type GameHubActions } from './shared'
-import { useOnlineGame } from './useOnlineGame'
+import { formatHeartbeatTime, useOnlineGame } from './useOnlineGame'
 
 type MoveDirection = 'up' | 'down' | 'left' | 'right'
 type MineCell = {
@@ -1057,7 +1057,9 @@ export function MemoryMatchCard({ hub }: { hub: GameHubActions }) {
                   <div key={player.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/60">
                     <div>
                       <div className="font-medium">{player.username}</div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400">{player.busy ? '对战中' : '可邀请'}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {player.busy ? '对战中' : '可邀请'} · {formatHeartbeatTime(player.lastHeartbeatAt)}
+                      </div>
                     </div>
                     <button
                       type="button"

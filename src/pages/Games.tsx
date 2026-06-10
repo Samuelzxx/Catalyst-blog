@@ -22,7 +22,7 @@ import {
 import { apiFetch } from '@/lib/api'
 import { Game2048Card, MemoryMatchCard, MinesweeperCard } from './games/ArcadeCards'
 import { StockfishChessCard } from './games/StockfishChessCard'
-import { useOnlineGame } from './games/useOnlineGame'
+import { formatHeartbeatTime, useOnlineGame } from './games/useOnlineGame'
 import {
   GameCover,
   GameHeader,
@@ -539,7 +539,9 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
                   <div key={player.id} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/70 bg-white/80 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
                     <div>
                       <div className="font-medium">{player.username}</div>
-                      <div className="text-xs text-zinc-500 dark:text-zinc-400">{player.busy ? '对战中' : '可邀请'}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">
+                        {player.busy ? '对战中' : '可邀请'} · {formatHeartbeatTime(player.lastHeartbeatAt)}
+                      </div>
                     </div>
                     <button
                       type="button"
