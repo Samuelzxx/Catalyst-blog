@@ -36,6 +36,8 @@ import {
 type CellValue = 'X' | 'O' | null
 type TicTacToeMode = 'pvp' | 'ai'
 type TicTacToeDifficulty = 'easy' | 'medium' | 'hard'
+type TicTacToePlayer = 'X' | 'O'
+type TicTacToePositions = Record<TicTacToePlayer, number[]>
 type DinoObstacleType = {
   kind: 'cactus' | 'rock' | 'bat'
   width: number
@@ -74,14 +76,54 @@ function getWinner(board: CellValue[]) {
   return null
 }
 
-function findWinningMove(board: CellValue[], player: 'X' | 'O') {
+function applyTicTacToeMove(board: CellValue[], positions: TicTacToePositions, player: TicTacToePlayer, index: number) {
+  if (board[index] !== null) return null
+
+  const nextBoard = [...board]
+  const nextPositions: TicTacToePositions = {
+    X: [...positions.X],
+    O: [...positions.O],
+  }
+
+  nextBoard[index] = player
+  nextPositions[player].push(index)
+
+  let removed: number | null = null
+  if (nextPositions[player].length > 3) {
+    removed = nextPositions[player].shift() ?? null
+    if (removed !== null) {
+      nextBoard[removed] = null
+    }
+  }
+
+  return { board: nextBoard, positions: nextPositions, removed }
+}
+
+function evaluateTicTacToeBoard(board: CellValue[], aiPlayer: TicTacToePlayer, humanPlayer: TicTacToePlayer) {
+  const winner = getWinner(board)
+  if (winner === aiPlayer) return 100
+  if (winner === humanPlayer) return -100
+
+  let score = 0
+
   for (const [a, b, c] of WIN_LINES) {
     const line = [board[a], board[b], board[c]]
-    const count = line.filter(cell => cell === player).length
-    const emptyIndex = [a, b, c][line.findIndex(cell => cell === null)]
-    if (count === 2 && emptyIndex !== undefined) return emptyIndex
+    const aiCount = line.filter(cell => cell === aiPlayer).length
+    const humanCount = line.filter(cell => cell === humanPlayer).length
+
+    if (aiCount > 0 && humanCount === 0) {
+      score += aiCount === 2 ? 14 : 4
+    }
+
+    if (humanCount > 0 && aiCount === 0) {
+      score -= humanCount === 2 ? 14 : 4
+    }
   }
-  return undefined
+
+  if (board[4] === aiPlayer) score += 3
+  if (board[4] === humanPlayer) score -= 3
+
+  return score
 }
 
 function getRandomMove(board: CellValue[]) {
@@ -89,21 +131,35 @@ function getRandomMove(board: CellValue[]) {
   return moves.length > 0 ? moves[Math.floor(Math.random() * moves.length)] : undefined
 }
 
-function getBestAIMove(board: CellValue[], aiPlayer: 'X' | 'O' = 'O', humanPlayer: 'X' | 'O' = 'X') {
+function findWinningMove(board: CellValue[], positions: TicTacToePositions, player: TicTacToePlayer) {
+  const availableMoves = board.flatMap((cell, index) => (cell ? [] : [index]))
+  for (const move of availableMoves) {
+    const nextState = applyTicTacToeMove(board, positions, player, move)
+    if (nextState && getWinner(nextState.board) === player) return move
+  }
+  return undefined
+}
+
+function getBestAIMove(
+  board: CellValue[],
+  positions: TicTacToePositions,
+  aiPlayer: TicTacToePlayer = 'O',
+  humanPlayer: TicTacToePlayer = 'X',
+) {
   const winner = getWinner(board)
   if (winner === aiPlayer) return { score: 10 }
   if (winner === humanPlayer) return { score: -10 }
 
   const availableMoves = board.flatMap((cell, index) => (cell ? [] : [index]))
-  if (availableMoves.length === 0) return { score: 0 }
+  if (availableMoves.length === 0) return { score: evaluateTicTacToeBoard(board, aiPlayer, humanPlayer) }
 
   let bestMove = availableMoves[0]
   let bestScore = -Infinity
 
   for (const move of availableMoves) {
-    const nextBoard = [...board]
-    nextBoard[move] = aiPlayer
-    const score = minimax(nextBoard, false, aiPlayer, humanPlayer)
+    const nextState = applyTicTacToeMove(board, positions, aiPlayer, move)
+    if (!nextState) continue
+    const score = minimax(nextState.board, nextState.positions, false, aiPlayer, humanPlayer, 1, 6)
     if (score > bestScore) {
       bestScore = score
       bestMove = move
@@ -113,44 +169,53 @@ function getBestAIMove(board: CellValue[], aiPlayer: 'X' | 'O' = 'O', humanPlaye
   return { move: bestMove, score: bestScore }
 }
 
-function minimax(board: CellValue[], isMaximizing: boolean, aiPlayer: 'X' | 'O', humanPlayer: 'X' | 'O') {
+function minimax(
+  board: CellValue[],
+  positions: TicTacToePositions,
+  isMaximizing: boolean,
+  aiPlayer: TicTacToePlayer,
+  humanPlayer: TicTacToePlayer,
+  depth: number,
+  maxDepth: number,
+) {
   const winner = getWinner(board)
-  if (winner === aiPlayer) return 10
-  if (winner === humanPlayer) return -10
+  if (winner === aiPlayer) return 100 - depth
+  if (winner === humanPlayer) return depth - 100
+  if (depth >= maxDepth) return evaluateTicTacToeBoard(board, aiPlayer, humanPlayer)
 
   const availableMoves = board.flatMap((cell, index) => (cell ? [] : [index]))
-  if (availableMoves.length === 0) return 0
+  if (availableMoves.length === 0) return evaluateTicTacToeBoard(board, aiPlayer, humanPlayer)
 
   if (isMaximizing) {
     let bestScore = -Infinity
     for (const move of availableMoves) {
-      const nextBoard = [...board]
-      nextBoard[move] = aiPlayer
-      bestScore = Math.max(bestScore, minimax(nextBoard, false, aiPlayer, humanPlayer))
+      const nextState = applyTicTacToeMove(board, positions, aiPlayer, move)
+      if (!nextState) continue
+      bestScore = Math.max(bestScore, minimax(nextState.board, nextState.positions, false, aiPlayer, humanPlayer, depth + 1, maxDepth))
     }
     return bestScore
   }
 
   let bestScore = Infinity
   for (const move of availableMoves) {
-    const nextBoard = [...board]
-    nextBoard[move] = humanPlayer
-    bestScore = Math.min(bestScore, minimax(nextBoard, true, aiPlayer, humanPlayer))
+    const nextState = applyTicTacToeMove(board, positions, humanPlayer, move)
+    if (!nextState) continue
+    bestScore = Math.min(bestScore, minimax(nextState.board, nextState.positions, true, aiPlayer, humanPlayer, depth + 1, maxDepth))
   }
   return bestScore
 }
 
-function getTicTacToeMove(board: CellValue[], difficulty: TicTacToeDifficulty) {
+function getTicTacToeMove(board: CellValue[], positions: TicTacToePositions, difficulty: TicTacToeDifficulty) {
   if (difficulty === 'easy') return getRandomMove(board)
-  const winningMove = findWinningMove(board, 'O')
+  const winningMove = findWinningMove(board, positions, 'O')
   if (winningMove !== undefined) return winningMove
-  const blockMove = findWinningMove(board, 'X')
+  const blockMove = findWinningMove(board, positions, 'X')
   if (blockMove !== undefined) return blockMove
   if (difficulty === 'medium') {
     if (board[4] === null) return 4
     return [0, 2, 6, 8, 1, 3, 5, 7].find(index => board[index] === null)
   }
-  return getBestAIMove(board).move
+  return getBestAIMove(board, positions).move
 }
 
 function randomObstacleType() {
@@ -251,29 +316,30 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
   const [mode, setMode] = useState<TicTacToeMode>('pvp')
   const [difficulty, setDifficulty] = useState<TicTacToeDifficulty>('medium')
   const [board, setBoard] = useState<CellValue[]>(() => Array<CellValue>(9).fill(null))
-  const [currentPlayer, setCurrentPlayer] = useState<'X' | 'O'>('X')
+  const [currentPlayer, setCurrentPlayer] = useState<TicTacToePlayer>('X')
+  const [positions, setPositions] = useState<TicTacToePositions>({ X: [], O: [] })
   const [aiThinking, setAiThinking] = useState(false)
   const lastRecordedRef = useRef<string | null>(null)
 
   const winner = useMemo(() => getWinner(board), [board])
-  const isDraw = !winner && board.every(Boolean)
-  const waitingAI = mode === 'ai' && currentPlayer === 'O' && !winner && !isDraw
+  const waitingAI = mode === 'ai' && currentPlayer === 'O' && !winner
+  const oldestX = positions.X.length === 3 ? positions.X[0] : null
+  const oldestO = positions.O.length === 3 ? positions.O[0] : null
 
   const statusText = winner
     ? `胜者：${winner}`
-    : isDraw
-      ? '平局'
-      : aiThinking
-        ? 'AI 思考中…'
-        : mode === 'ai'
-          ? currentPlayer === 'X'
-            ? '你的回合：X'
-            : '电脑回合：O'
-          : `当前回合：${currentPlayer}`
+    : aiThinking
+      ? 'AI 思考中…'
+      : mode === 'ai'
+        ? currentPlayer === 'X'
+          ? '你的回合：X'
+          : '电脑回合：O'
+        : `当前回合：${currentPlayer}`
 
   const reset = () => {
     setBoard(Array<CellValue>(9).fill(null))
     setCurrentPlayer('X')
+    setPositions({ X: [], O: [] })
     setAiThinking(false)
     lastRecordedRef.current = null
   }
@@ -283,34 +349,34 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
 
     setAiThinking(true)
     const timer = window.setTimeout(() => {
-      const move = getTicTacToeMove(board, difficulty)
+      const move = getTicTacToeMove(board, positions, difficulty)
       if (move !== undefined) {
-        setBoard(prev => {
-          const next = [...prev]
-          next[move] = 'O'
-          return next
-        })
-        setCurrentPlayer('X')
+        const nextState = applyTicTacToeMove(board, positions, 'O', move)
+        if (nextState) {
+          setBoard(nextState.board)
+          setPositions(nextState.positions)
+          setCurrentPlayer('X')
+        }
       }
       setAiThinking(false)
     }, difficulty === 'hard' ? 420 : 240)
 
     return () => window.clearTimeout(timer)
-  }, [board, difficulty, waitingAI])
+  }, [board, difficulty, positions, waitingAI])
 
   useEffect(() => {
-    if (!winner && !isDraw) return
-    const resultKey = `${board.join('')}-${winner ?? 'draw'}-${mode}-${difficulty}`
+    if (!winner) return
+    const resultKey = `${board.join('')}-${winner}-${mode}-${difficulty}`
     if (lastRecordedRef.current === resultKey) return
     lastRecordedRef.current = resultKey
 
     if (mode === 'ai') {
-      const outcome = winner === 'X' ? '你战胜了 AI' : winner === 'O' ? 'AI 获胜' : '与 AI 战平'
+      const outcome = winner === 'X' ? '你战胜了 AI' : 'AI 获胜'
       hub.addRecord({
         gameKey: 'tic-tac-toe',
         title: '井字棋',
         outcome,
-        detail: `模式：人机 · 难度：${difficulty}`,
+        detail: `模式：人机 · 难度：${difficulty} · 三子轮换规则`,
       })
       if (winner === 'X') {
         hub.updateLeaderboard(prev => ({ ...prev, ticTacToeWins: prev.ticTacToeWins + 1 }))
@@ -319,23 +385,23 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
       hub.addRecord({
         gameKey: 'tic-tac-toe',
         title: '井字棋',
-        outcome: winner ? `${winner} 获胜` : '平局',
-        detail: '模式：双人对战',
+        outcome: `${winner} 获胜`,
+        detail: '模式：双人对战 · 三子轮换规则',
       })
     }
-  }, [board, difficulty, hub, isDraw, mode, winner])
+  }, [board, difficulty, hub, mode, winner])
 
   return (
     <section
       id="tic-tac-toe"
       className="scroll-mt-24 rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-900/40"
     >
-      <GameHeader title="井字棋" badge="支持难度选择" desc="除了本地双人外，现在还能与不同难度的 AI 对战。" tone="rose" />
+      <GameHeader title="井字棋" badge="支持难度选择" desc="每方棋盘上最多保留三子，落下第 4 子时最早的一子会自动消失。" tone="rose" />
 
       <div className="mt-5 flex items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold">模式与难度</h2>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">可随时切换为双人对战或人机对战。</p>
+          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">可随时切换双人或人机，对局采用“三子轮换”规则。</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ModeButton
@@ -391,34 +457,59 @@ export function TicTacToeCard({ hub }: { hub: GameHubActions }) {
       <div className="mt-5 rounded-2xl border border-zinc-200/70 bg-zinc-50/80 p-4 dark:border-zinc-800/70 dark:bg-zinc-950/40">
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className="text-sm font-medium text-zinc-700 dark:text-zinc-200">{statusText}</span>
-          <span className="text-xs text-zinc-500 dark:text-zinc-400">{mode === 'ai' ? `你：X / AI：O / ${difficulty}` : 'X 先手'}</span>
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            {mode === 'ai' ? `你：X / AI：O / ${difficulty}` : 'X 先手'}
+            {' · '}
+            X {positions.X.length}/3 · O {positions.O.length}/3
+          </span>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
           {board.map((cell, idx) => (
+            (() => {
+              const willExpire = idx === oldestX || idx === oldestO
+              const isCurrentPlayerOldest = (currentPlayer === 'X' && idx === oldestX) || (currentPlayer === 'O' && idx === oldestO)
+              return (
             <button
               key={idx}
               type="button"
-              disabled={Boolean(cell) || Boolean(winner) || isDraw || aiThinking || waitingAI}
+              disabled={Boolean(cell) || Boolean(winner) || aiThinking || waitingAI}
               onClick={() => {
-                if (cell || winner || isDraw || aiThinking || waitingAI) return
-                setBoard(prev => {
-                  const next = [...prev]
-                  next[idx] = currentPlayer
-                  return next
-                })
+                if (cell || winner || aiThinking || waitingAI) return
+                const nextState = applyTicTacToeMove(board, positions, currentPlayer, idx)
+                if (!nextState) return
+                setBoard(nextState.board)
+                setPositions(nextState.positions)
                 setCurrentPlayer(prev => (prev === 'X' ? 'O' : 'X'))
               }}
-              className="aspect-square rounded-2xl border border-zinc-200/70 bg-white text-4xl font-semibold text-zinc-900 transition hover:scale-[1.02] hover:bg-zinc-50 disabled:cursor-not-allowed disabled:hover:scale-100 dark:border-zinc-800/70 dark:bg-zinc-950/60 dark:text-zinc-100 dark:hover:bg-zinc-900"
+              className={[
+                'aspect-square rounded-2xl border text-4xl font-semibold transition hover:scale-[1.02] hover:bg-zinc-50 disabled:cursor-not-allowed disabled:hover:scale-100',
+                'dark:hover:bg-zinc-900',
+                willExpire
+                  ? 'border-amber-300/80 bg-amber-50/80 text-zinc-900 opacity-65 dark:border-amber-700/70 dark:bg-amber-950/20 dark:text-zinc-100'
+                  : 'border-zinc-200/70 bg-white text-zinc-900 dark:border-zinc-800/70 dark:bg-zinc-950/60 dark:text-zinc-100',
+                isCurrentPlayerOldest
+                  ? 'ring-2 ring-amber-300/70 ring-offset-2 ring-offset-white dark:ring-amber-500/60 dark:ring-offset-zinc-900'
+                  : '',
+              ].join(' ')}
+              title={willExpire ? `${cell} 的这颗棋子是当前最早落下的，下一次该方再落子时会消失` : undefined}
             >
               {cell}
             </button>
+              )
+            })()
           ))}
         </div>
 
         <div className="mt-4 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
-          操作方式：点击空格落子。支持桌面端和手机端直接游玩。
+          操作方式：点击空格落子。每方最多保留三颗棋子，落下第 4 颗后，本方最早落下的那颗会自动消失。
         </div>
+
+        {(oldestX !== null || oldestO !== null) ? (
+          <div className="mt-2 text-xs leading-6 text-amber-700 dark:text-amber-300">
+            淡化的棋子表示“最早将被挤掉”的棋子；带描边的那颗表示当前回合一方下一次落子时会先消失。
+          </div>
+        ) : null}
       </div>
     </section>
   )

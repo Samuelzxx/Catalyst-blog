@@ -30,6 +30,7 @@ type MoveReview = {
   label: string
   explanation: string
 }
+type MoveRecord = Omit<MoveReview, 'tag' | 'symbol' | 'label' | 'explanation'>
 type EngineScore = {
   type: 'cp' | 'mate'
   value: number
@@ -127,6 +128,40 @@ function pieceGlyph(piece: { color: 'w' | 'b'; type: string } | null | undefined
     bk: '♚',
   }
   return map[key] ?? ''
+}
+
+function ChessPieceIcon({
+  piece,
+  className = '',
+}: {
+  piece: { color: 'w' | 'b'; type: string } | null | undefined
+  className?: string
+}) {
+  if (!piece) return null
+
+  const glyph = pieceGlyph(piece)
+  const fill = piece.color === 'w' ? '#ffffff' : '#111111'
+  const stroke = piece.color === 'w' ? '#111111' : '#ffffff'
+
+  return (
+    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
+      <text
+        x="50"
+        y="57"
+        textAnchor="middle"
+        dominantBaseline="middle"
+        fontSize="76"
+        fontFamily="Georgia, 'Times New Roman', serif"
+        fill={fill}
+        stroke={stroke}
+        strokeWidth="5"
+        paintOrder="stroke"
+        strokeLinejoin="round"
+      >
+        {glyph}
+      </text>
+    </svg>
+  )
 }
 
 function promotionPieceName(piece: PromotionPiece) {
@@ -362,6 +397,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
   const [blackClockMs, setBlackClockMs] = useState(minutes * 60 * 1000)
   const [engineThinking, setEngineThinking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [reviewOpened, setReviewOpened] = useState(false)
   const [reviewPly, setReviewPly] = useState<number | null>(null)
   const [moveReviews, setMoveReviews] = useState<MoveReview[]>([])
   const [reviewProgress, setReviewProgress] = useState<ReviewProgress>({
@@ -506,6 +542,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
     setMoveUcis([])
     setStatus('playing')
     setWinner(null)
+    setReviewOpened(false)
     setReviewPly(null)
     setWhiteClockMs(minutes * 60 * 1000)
     setBlackClockMs(minutes * 60 * 1000)
@@ -731,7 +768,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
     return () => {
       cancelled = true
     }
-  }, [commitMoveResult, engineThinking, engineTurnChar, isReviewMode, liveChess, moveUcis, searchBestMove, status])
+  }, [commitMoveResult, engineTurnChar, isReviewMode, liveChess, moveUcis, searchBestMove, status])
 
   useEffect(() => {
     const gameToken = `${gameSeedRef.current}-${status}-${winner ?? 'draw'}`
@@ -758,6 +795,12 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
   }, [engineLevel, hub, increment, minutes, playerColor, status, winner])
 
   useEffect(() => {
+    if (!reviewOpened) {
+      setMoveReviews([])
+      setReviewProgress({ loading: false, progress: 0, total: moveUcis.length, error: null })
+      return
+    }
+
     let cancelled = false
     const total = moveUcis.length
 
@@ -828,10 +871,10 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
     return () => {
       cancelled = true
     }
-  }, [analyzePosition, ensureAnalysisEngineReady, moveUcis])
+  }, [analyzePosition, ensureAnalysisEngineReady, moveUcis, reviewOpened])
 
   useEffect(() => {
-    if (status === 'idle' && moveUcis.length === 0) {
+    if (!isReviewMode) {
       setLiveAnalysis({
         loading: false,
         bestMove: null,
@@ -877,7 +920,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
     return () => {
       cancelled = true
     }
-  }, [analyzeDisplayedPosition, displayedChess, moveUcis.length, status])
+  }, [analyzeDisplayedPosition, displayedChess, isReviewMode])
 
   useEffect(() => {
     return () => {
@@ -887,17 +930,47 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
     }
   }, [])
 
+  const moveRecords = useMemo(() => {
+    const chess = new Chess()
+    const records: MoveRecord[] = []
+
+    for (let index = 0; index < moveUcis.length; index += 1) {
+      const uci = moveUcis[index]
+      const { from, to, promotion } = uciToMove(uci)
+      const played = chess.move({ from, to, promotion } as never)
+      if (!played) continue
+
+      records.push({
+        ply: index + 1,
+        uci,
+        san: played.san,
+        color: played.color === 'w' ? 'white' : 'black',
+        from,
+        to,
+        promotion,
+      })
+    }
+
+    return records
+  }, [moveUcis])
+
+  const reviewByPly = useMemo(() => {
+    return new Map(moveReviews.map(move => [move.ply, move]))
+  }, [moveReviews])
+
   const movePairs = useMemo(() => {
-    const rows: Array<{ number: number; white?: MoveReview; black?: MoveReview }> = []
-    for (let index = 0; index < moveReviews.length; index += 2) {
+    const rows: Array<{ number: number; white?: MoveRecord | MoveReview; black?: MoveRecord | MoveReview }> = []
+    for (let index = 0; index < moveRecords.length; index += 2) {
       rows.push({
         number: Math.floor(index / 2) + 1,
-        white: moveReviews[index],
-        black: moveReviews[index + 1],
+        white: (reviewByPly.get(moveRecords[index].ply) ?? moveRecords[index]) as MoveReview,
+        black: moveRecords[index + 1] ? ((reviewByPly.get(moveRecords[index + 1].ply) ?? moveRecords[index + 1]) as MoveReview) : undefined,
       })
     }
     return rows
-  }, [moveReviews])
+  }, [moveRecords, reviewByPly])
+
+  const canEnterReview = status !== 'idle' && status !== 'playing' && moveRecords.length > 0 && !reviewOpened
 
   return (
     <section
@@ -915,8 +988,10 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                 ? 'Stockfish 思考中…'
                 : status === 'idle'
                   ? '等待开始新对局'
-                  : reviewProgress.loading
+                  : reviewOpened && reviewProgress.loading
                     ? `复盘分析 ${reviewProgress.progress}/${reviewProgress.total}`
+                    : canEnterReview
+                      ? '对局结束，可进入复盘分析'
                     : '就绪'}
             </div>
           </div>
@@ -987,6 +1062,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                 setStatus('idle')
                 setWinner(null)
                 setMoveUcis([])
+                setReviewOpened(false)
                 setSelectedSquare(null)
                 setPendingPromotion(null)
                 setReviewPly(null)
@@ -1010,43 +1086,66 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
             <StatPill icon={<Trophy className="h-3.5 w-3.5" />} label={`胜场 ${hub.leaderboard.chessWins}`} />
           </div>
 
-          <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
-            <div className="mb-2 font-medium">复盘标记</div>
-            <div className="flex flex-wrap gap-2">
-              {(['brilliant', 'great', 'best', 'mistake', 'blunder'] as ReviewTag[]).map(tag => (
-                <span key={tag} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${REVIEW_BADGE_STYLES[tag]}`}>
-                  <span>{REVIEW_LABELS[tag].symbol}</span>
-                  <span>{REVIEW_LABELS[tag].label}</span>
-                </span>
-              ))}
-            </div>
-            <div className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-              由站内 Stockfish Worker 直接分析生成，不再依赖外部棋服。
-            </div>
-          </div>
+          {canEnterReview ? (
+            <button
+              type="button"
+              onClick={() => {
+                setReviewOpened(true)
+                setReviewPly(moveRecords.length)
+              }}
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-violet-600 px-4 text-sm text-white transition hover:bg-violet-500"
+            >
+              进入复盘
+            </button>
+          ) : null}
 
-          <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
-            <div className="mb-1 font-medium">当前局面分析</div>
-            <div className="text-zinc-500 dark:text-zinc-400">
-              {liveAnalysis.loading
-                ? '正在更新最佳着与分数…'
-                : liveAnalysis.error
-                  ? '分析失败'
-                  : liveAnalysis.bestMove
-                    ? `最佳着 ${liveAnalysis.bestMove}`
-                    : '等待分析'}
+          {status === 'playing' ? (
+            <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm text-zinc-600 dark:border-zinc-800/70 dark:bg-zinc-950/50 dark:text-zinc-300">
+              对局中仅记录棋谱，不显示复盘分析；对局结束后可进入复盘界面。
             </div>
-            <div className="mt-2 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full border border-zinc-200/70 px-2.5 py-1 dark:border-zinc-800/70">
-                分数 {formatEngineScore(liveAnalysis.score, displayedTurn)}
-              </span>
-              <span className="rounded-full border border-zinc-200/70 px-2.5 py-1 dark:border-zinc-800/70">
-                白方胜率 {displayedWinRate.toFixed(0)}%
-              </span>
-            </div>
-          </div>
+          ) : null}
 
-          {reviewProgress.error ? (
+          {isReviewMode ? (
+            <>
+              <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                <div className="mb-2 font-medium">复盘标记</div>
+                <div className="flex flex-wrap gap-2">
+                  {(['brilliant', 'great', 'best', 'mistake', 'blunder'] as ReviewTag[]).map(tag => (
+                    <span key={tag} className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs ${REVIEW_BADGE_STYLES[tag]}`}>
+                      <span>{REVIEW_LABELS[tag].symbol}</span>
+                      <span>{REVIEW_LABELS[tag].label}</span>
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                  由站内 Stockfish Worker 直接分析生成，不再依赖外部棋服。
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                <div className="mb-1 font-medium">当前局面分析</div>
+                <div className="text-zinc-500 dark:text-zinc-400">
+                  {liveAnalysis.loading
+                    ? '正在更新最佳着与分数…'
+                    : liveAnalysis.error
+                      ? '分析失败'
+                      : liveAnalysis.bestMove
+                        ? `最佳着 ${liveAnalysis.bestMove}`
+                        : '等待分析'}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                  <span className="rounded-full border border-zinc-200/70 px-2.5 py-1 dark:border-zinc-800/70">
+                    分数 {formatEngineScore(liveAnalysis.score, displayedTurn)}
+                  </span>
+                  <span className="rounded-full border border-zinc-200/70 px-2.5 py-1 dark:border-zinc-800/70">
+                    白方胜率 {displayedWinRate.toFixed(0)}%
+                  </span>
+                </div>
+              </div>
+            </>
+          ) : null}
+
+          {reviewOpened && reviewProgress.error ? (
             <div className="rounded-xl border border-amber-200/70 bg-amber-50/80 p-3 text-sm text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
               Stockfish 复盘失败：{reviewProgress.error}
             </div>
@@ -1057,7 +1156,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
               {error}
             </div>
           ) : null}
-          {liveAnalysis.error ? (
+          {isReviewMode && liveAnalysis.error ? (
             <div className="rounded-xl border border-amber-200/70 bg-amber-50/80 p-3 text-sm text-amber-700 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-200">
               局面分析失败：{liveAnalysis.error}
             </div>
@@ -1070,7 +1169,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
               <div className="text-lg font-semibold">棋盘</div>
               <div className="text-sm text-zinc-500 dark:text-zinc-400">
                 {isReviewMode
-                  ? `复盘中 · 第 ${reviewPly} 手 / 共 ${moveReviews.length} 手`
+                  ? `复盘中 · 第 ${reviewPly} 手 / 共 ${moveRecords.length} 手`
                   : `${statusText(status, winner)} · 你执 ${playerColor === 'white' ? '白' : '黑'} 对阵 Stockfish`}
               </div>
             </div>
@@ -1081,49 +1180,51 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
             <span>{formatClock(whiteClockMs)}</span>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[36px_minmax(0,1fr)_300px]">
-            <div className="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 dark:border-zinc-800/70 dark:bg-zinc-950/50">
-              <div
-                className="flex items-start justify-center bg-zinc-950 px-1 pt-2 text-[10px] font-semibold text-white dark:bg-zinc-50 dark:text-zinc-950"
-                style={{ height: `${displayedWinRate}%` }}
-              >
-                {displayedWinRate >= 62 ? `${displayedWinRate.toFixed(0)}%` : ''}
+          <div className={`grid gap-4 ${isReviewMode ? 'xl:grid-cols-[36px_minmax(0,1fr)_300px]' : 'xl:grid-cols-[minmax(0,1fr)_300px]'}`}>
+            {isReviewMode ? (
+              <div className="flex flex-col overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                <div
+                  className="flex items-start justify-center bg-zinc-950 px-1 pt-2 text-[10px] font-semibold text-white dark:bg-zinc-50 dark:text-zinc-950"
+                  style={{ height: `${displayedWinRate}%` }}
+                >
+                  {displayedWinRate >= 62 ? `${displayedWinRate.toFixed(0)}%` : ''}
+                </div>
+                <div
+                  className="flex flex-1 items-end justify-center bg-zinc-100 px-1 pb-2 text-[10px] font-semibold text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
+                  style={{ height: `${100 - displayedWinRate}%` }}
+                >
+                  {displayedWinRate <= 38 ? `${(100 - displayedWinRate).toFixed(0)}%` : ''}
+                </div>
               </div>
-              <div
-                className="flex flex-1 items-end justify-center bg-zinc-100 px-1 pb-2 text-[10px] font-semibold text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100"
-                style={{ height: `${100 - displayedWinRate}%` }}
-              >
-                {displayedWinRate <= 38 ? `${(100 - displayedWinRate).toFixed(0)}%` : ''}
-              </div>
-            </div>
+            ) : null}
 
             <div className="space-y-3">
-              <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="text-sm font-medium">局面分数条</div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                      {isReviewMode ? '当前为复盘位置' : '当前为实战位置'}
+              {isReviewMode ? (
+                <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-medium">局面分数条</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">当前为复盘位置</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-lg font-semibold">{formatEngineScore(liveAnalysis.score, displayedTurn)}</div>
+                      <div className="text-xs text-zinc-500 dark:text-zinc-400">对白方视角约 {displayedWhiteCp == null ? '--' : `${(displayedWhiteCp / 100).toFixed(1)}`}</div>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-lg font-semibold">{formatEngineScore(liveAnalysis.score, displayedTurn)}</div>
-                    <div className="text-xs text-zinc-500 dark:text-zinc-400">对白方视角约 {displayedWhiteCp == null ? '--' : `${(displayedWhiteCp / 100).toFixed(1)}`}</div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-zinc-900 transition-all dark:bg-zinc-100"
+                      style={{ width: `${displayedWinRate}%` }}
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                    <span>白方 {displayedWinRate.toFixed(0)}%</span>
+                    <span>黑方 {(100 - displayedWinRate).toFixed(0)}%</span>
                   </div>
                 </div>
-                <div className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
-                  <div
-                    className="h-full rounded-full bg-zinc-900 transition-all dark:bg-zinc-100"
-                    style={{ width: `${displayedWinRate}%` }}
-                  />
-                </div>
-                <div className="mt-2 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                  <span>白方 {displayedWinRate.toFixed(0)}%</span>
-                  <span>黑方 {(100 - displayedWinRate).toFixed(0)}%</span>
-                </div>
-              </div>
+              ) : null}
 
-              <div className="grid grid-cols-8 overflow-hidden rounded-2xl border border-zinc-200/70 dark:border-zinc-800/70">
+              <div className="grid grid-cols-8 overflow-hidden rounded-2xl border border-sky-300/80 shadow-[0_10px_30px_rgba(59,130,246,0.15)]">
                 <div className="relative col-span-8 grid grid-cols-8">
                   {boardRows.flatMap((row, rowIndex) =>
                     row.map((square, colIndex) => {
@@ -1132,8 +1233,8 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                       const isSelected = !isReviewMode && selectedSquare === square
                       const isTarget = !isReviewMode && selectedTargets.has(square)
                       const isLastMove = activeMove && (activeMove.from === square || activeMove.to === square)
-                      const isBestFrom = arrowMove?.from === square
-                      const isBestTo = arrowMove?.to === square
+                      const isBestFrom = isReviewMode && arrowMove?.from === square
+                      const isBestTo = isReviewMode && arrowMove?.to === square
 
                       return (
                         <button
@@ -1143,32 +1244,32 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                           onClick={() => void handleSquareClick(square)}
                           className={`relative flex aspect-square items-center justify-center text-3xl transition ${
                             isSelected
-                              ? 'bg-violet-300/80 dark:bg-violet-500/60'
+                              ? 'bg-violet-300/85'
                               : isTarget
-                                ? 'bg-emerald-200/80 dark:bg-emerald-500/40'
+                                ? 'bg-emerald-300/85'
                                 : isBestFrom
-                                  ? 'bg-sky-200/80 dark:bg-sky-500/30'
+                                ? 'bg-emerald-300/85'
                                   : isBestTo
-                                    ? 'bg-cyan-200/80 dark:bg-cyan-500/30'
+                                    ? 'bg-emerald-200/90'
                                     : isLastMove
-                                      ? 'bg-amber-200/70 dark:bg-amber-500/25'
+                                      ? 'bg-amber-300/80'
                                       : isDark
-                                        ? 'bg-zinc-300/90 dark:bg-zinc-700/90'
-                                        : 'bg-zinc-100 dark:bg-zinc-800/90'
+                                        ? 'bg-sky-600'
+                                        : 'bg-[#edf4ff]'
                           } ${canInteractBoard ? 'cursor-pointer' : 'cursor-default'}`}
                         >
-                          <span className={piece?.color === 'w' ? 'text-zinc-900' : 'text-zinc-100'}>{pieceGlyph(piece)}</span>
-                          <span className="absolute left-1 top-1 text-[10px] text-zinc-500/70 dark:text-zinc-300/70">{square}</span>
+                          <ChessPieceIcon piece={piece} className="h-[82%] w-[82%] drop-shadow-[0_2px_2px_rgba(15,23,42,0.28)]" />
+                          <span className={`absolute left-1 top-1 text-[10px] ${isDark ? 'text-white/75' : 'text-sky-900/55'}`}>{square}</span>
                         </button>
                       )
                     }),
                   )}
 
-                  {arrowGeometry ? (
+                  {isReviewMode && arrowGeometry ? (
                     <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
                       <defs>
                         <marker id="best-move-arrowhead" markerWidth="6" markerHeight="6" refX="5.2" refY="3" orient="auto">
-                          <path d="M0,0 L6,3 L0,6 Z" fill="rgb(14 165 233)" />
+                          <path d="M0,0 L6,3 L0,6 Z" fill="rgb(34 197 94)" />
                         </marker>
                       </defs>
                       <line
@@ -1176,7 +1277,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                         y1={arrowGeometry.y1}
                         x2={arrowGeometry.x2}
                         y2={arrowGeometry.y2}
-                        stroke="rgb(14 165 233)"
+                        stroke="rgb(34 197 94)"
                         strokeWidth="1.8"
                         strokeLinecap="round"
                         markerEnd="url(#best-move-arrowhead)"
@@ -1193,10 +1294,6 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                   <div className="mt-2 flex flex-wrap gap-2">
                     {pendingPromotion.options.map(option => {
                       const promotion = (option.promotion ?? 'q') as PromotionPiece
-                      const glyph = pieceGlyph({
-                        color: playerColor === 'white' ? 'w' : 'b',
-                        type: promotion,
-                      })
 
                       return (
                         <button
@@ -1205,7 +1302,10 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                           onClick={() => void submitMove(option)}
                           className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-200/70 bg-white px-3 text-sm text-violet-700 transition hover:bg-violet-100 dark:border-violet-900/40 dark:bg-zinc-950/50 dark:text-violet-200 dark:hover:bg-violet-950/40"
                         >
-                          <span className="text-lg">{glyph}</span>
+                          <ChessPieceIcon
+                            piece={{ color: playerColor === 'white' ? 'w' : 'b', type: promotion }}
+                            className="h-6 w-6 shrink-0"
+                          />
                           升变为{promotionPieceName(promotion)}
                         </button>
                       )
@@ -1226,84 +1326,90 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                 <span>{formatClock(blackClockMs)}</span>
               </div>
 
-              <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm text-zinc-600 dark:border-zinc-800/70 dark:bg-zinc-950/50 dark:text-zinc-300">
-                {isReviewMode
-                  ? reviewPly === 0
+              {isReviewMode ? (
+                <div className="rounded-xl border border-zinc-200/70 bg-white/70 p-3 text-sm text-zinc-600 dark:border-zinc-800/70 dark:bg-zinc-950/50 dark:text-zinc-300">
+                  {reviewPly === 0
                     ? '复盘起始局面。'
                     : reviewMove
                       ? `${reviewMove.label}${reviewMove.symbol}：${reviewMove.explanation}`
-                      : '复盘中。'
-                  : engineThinking
-                    ? 'Stockfish 正在思考，请稍候。'
-                    : reviewProgress.loading
-                      ? `Stockfish 正在复盘 ${reviewProgress.progress}/${reviewProgress.total} 手…`
-                      : status === 'playing'
-                        ? isPlayerTurn
-                          ? '轮到你走棋。点击己方棋子，再点击目标格即可。兵升变时会弹出可选棋子。'
-                          : '轮到 Stockfish 走棋。'
-                        : `对局状态：${statusText(status, winner)}。`}
-                <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                  {liveAnalysis.bestMove
-                    ? `最佳着箭头：${liveAnalysis.bestMove}${liveAnalysis.pv.length > 1 ? ` · 后续 ${liveAnalysis.pv.slice(0, 3).join(' ')}` : ''}`
-                    : '等待最佳着分析…'}
+                      : '复盘中。'}
+                  <div className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                    {liveAnalysis.bestMove
+                      ? `最佳着箭头：${liveAnalysis.bestMove}${liveAnalysis.pv.length > 1 ? ` · 后续 ${liveAnalysis.pv.slice(0, 3).join(' ')}` : ''}`
+                      : '等待最佳着分析…'}
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </div>
 
             <div className="space-y-3">
               <div className="rounded-2xl border border-zinc-200/70 bg-white/70 p-3 dark:border-zinc-800/70 dark:bg-zinc-950/50">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <div className="text-sm font-medium">棋谱与复盘</div>
+                  <div className="text-sm font-medium">{reviewOpened ? '棋谱与复盘' : '棋谱记录'}</div>
                   <div className="text-xs text-zinc-500 dark:text-zinc-400">
-                    共 {moveReviews.length} 手
+                    共 {moveRecords.length} 手
                   </div>
                 </div>
 
-                <div className="mb-3 grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    disabled={!moveReviews.length}
-                    onClick={() => setReviewPly(0)}
-                    className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                  >
-                    开局
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!moveReviews.length}
-                    onClick={() => setReviewPly(prev => Math.max(0, (prev ?? moveReviews.length) - 1))}
-                    className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                  >
-                    上一步
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!moveReviews.length}
-                    onClick={() => setReviewPly(prev => Math.min(moveReviews.length, (prev ?? moveReviews.length) + 1))}
-                    className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                  >
-                    下一步
-                  </button>
-                </div>
+                {reviewOpened ? (
+                  <>
+                    <div className="mb-3 grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        disabled={!moveRecords.length}
+                        onClick={() => setReviewPly(0)}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      >
+                        开局
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!moveRecords.length}
+                        onClick={() => setReviewPly(prev => Math.max(0, (prev ?? moveRecords.length) - 1))}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      >
+                        上一步
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!moveRecords.length}
+                        onClick={() => setReviewPly(prev => Math.min(moveRecords.length, (prev ?? moveRecords.length) + 1))}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      >
+                        下一步
+                      </button>
+                    </div>
 
-                <div className="mb-3 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={!moveReviews.length}
-                    onClick={() => setReviewPly(moveReviews.length)}
-                    className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
-                  >
-                    终局
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!moveReviews.length}
-                    onClick={() => setReviewPly(null)}
-                    className="inline-flex h-9 items-center justify-center rounded-xl bg-zinc-900 px-3 text-sm text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
-                  >
-                    返回实战
-                  </button>
-                </div>
+                    <div className="mb-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={!moveRecords.length}
+                        onClick={() => setReviewPly(moveRecords.length)}
+                        className="inline-flex h-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white px-3 text-sm text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:text-zinc-200 dark:hover:bg-zinc-900"
+                      >
+                        终局
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewOpened(false)
+                          setReviewPly(null)
+                        }}
+                        className="inline-flex h-9 items-center justify-center rounded-xl bg-zinc-900 px-3 text-sm text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                      >
+                        退出复盘
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="mb-3 rounded-xl border border-dashed border-zinc-300/70 p-3 text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
+                    {status === 'playing'
+                      ? '当前仅记录棋谱。对局结束后可点击“进入复盘”开始 Stockfish 分析。'
+                      : moveRecords.length > 0
+                        ? '对局已结束。点击左侧“进入复盘”即可开始分析这盘棋。'
+                        : '开始一盘对局后，这里会先记录完整棋谱。'}
+                  </div>
+                )}
 
                 <div className="max-h-[430px] space-y-2 overflow-y-auto pr-1">
                   {movePairs.length > 0 ? movePairs.map(row => (
@@ -1315,20 +1421,26 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                       {row.white ? (
                         <button
                           type="button"
-                          onClick={() => setReviewPly(row.white?.ply ?? null)}
+                          onClick={() => {
+                            if (reviewOpened) setReviewPly(row.white?.ply ?? null)
+                          }}
                           className={`rounded-xl border px-3 py-2 text-left transition ${
-                            reviewPly === row.white.ply
+                            reviewOpened && reviewPly === row.white.ply
                               ? 'border-violet-300 bg-violet-50 dark:border-violet-900/40 dark:bg-violet-950/30'
                               : 'border-zinc-200/70 bg-white/80 hover:bg-zinc-50 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:hover:bg-zinc-900'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium">{row.white.san}</span>
-                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] ${REVIEW_BADGE_STYLES[row.white.tag]}`}>
-                              {row.white.symbol}
-                            </span>
+                            {'tag' in row.white ? (
+                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] ${REVIEW_BADGE_STYLES[row.white.tag]}`}>
+                                {row.white.symbol}
+                              </span>
+                            ) : null}
                           </div>
-                          <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{row.white.label}</div>
+                          {'label' in row.white ? (
+                            <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{row.white.label}</div>
+                          ) : null}
                         </button>
                       ) : (
                         <div />
@@ -1337,20 +1449,26 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                       {row.black ? (
                         <button
                           type="button"
-                          onClick={() => setReviewPly(row.black?.ply ?? null)}
+                          onClick={() => {
+                            if (reviewOpened) setReviewPly(row.black?.ply ?? null)
+                          }}
                           className={`rounded-xl border px-3 py-2 text-left transition ${
-                            reviewPly === row.black.ply
+                            reviewOpened && reviewPly === row.black.ply
                               ? 'border-violet-300 bg-violet-50 dark:border-violet-900/40 dark:bg-violet-950/30'
                               : 'border-zinc-200/70 bg-white/80 hover:bg-zinc-50 dark:border-zinc-800/70 dark:bg-zinc-950/40 dark:hover:bg-zinc-900'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium">{row.black.san}</span>
-                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] ${REVIEW_BADGE_STYLES[row.black.tag]}`}>
-                              {row.black.symbol}
-                            </span>
+                            {'tag' in row.black ? (
+                              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] ${REVIEW_BADGE_STYLES[row.black.tag]}`}>
+                                {row.black.symbol}
+                              </span>
+                            ) : null}
                           </div>
-                          <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{row.black.label}</div>
+                          {'label' in row.black ? (
+                            <div className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">{row.black.label}</div>
+                          ) : null}
                         </button>
                       ) : (
                         <div />
@@ -1358,7 +1476,7 @@ export function StockfishChessCard({ hub }: { hub: GameHubActions }) {
                     </div>
                   )) : (
                     <div className="rounded-xl border border-dashed border-zinc-300/70 p-4 text-center text-sm text-zinc-500 dark:border-zinc-700/70 dark:text-zinc-400">
-                      开始一盘对局后，这里会自动生成由 Stockfish 分析的棋谱与复盘标记。
+                      开始一盘对局后，这里会先记录棋谱；对局结束并进入复盘后，才会生成 Stockfish 分析标记。
                     </div>
                   )}
                 </div>
