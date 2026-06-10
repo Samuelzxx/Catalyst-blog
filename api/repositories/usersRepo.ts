@@ -16,7 +16,7 @@ export class UsersRepo {
     const users = await this.db.read<any[]>(USERS_FILE, [])
     return users.map((u, idx) => {
       const role: UserRole =
-        u?.role === 'admin' || u?.role === 'user' ? u.role : idx === 0 ? 'admin' : 'user'
+        u?.role === 'owner' || u?.role === 'admin' || u?.role === 'user' ? u.role : idx === 0 ? 'admin' : 'user'
 
       const emailVerified = typeof u?.emailVerified === 'boolean' ? u.emailVerified : false
       const emailVerifyTokenHash = typeof u?.emailVerifyTokenHash === 'string' ? u.emailVerifyTokenHash : null
@@ -62,7 +62,7 @@ export class UsersRepo {
     const isOwner =
       (ownerUsername && usernameKey === ownerUsername) || (ownerEmail && emailKey === ownerEmail)
 
-    const role: UserRole = users.length === 0 || isOwner ? 'admin' : 'user'
+    const role: UserRole = isOwner ? 'owner' : users.length === 0 ? 'admin' : 'user'
     const user: User = {
       id: nanoid(),
       username: input.username.trim(),
@@ -82,6 +82,20 @@ export class UsersRepo {
 
   async verifyPassword(user: User, password: string): Promise<boolean> {
     return bcrypt.compare(password, user.passwordHash)
+  }
+
+  async setPassword(userId: string, password: string): Promise<User> {
+    const pwd = password
+    if (pwd.length < 6) throw new Error('WEAK_PASSWORD')
+
+    const users = await this.list()
+    const idx = users.findIndex(u => u.id === userId)
+    if (idx === -1) throw new Error('NOT_FOUND')
+
+    const next = users.slice()
+    next[idx] = { ...next[idx], passwordHash: await bcrypt.hash(pwd, 10) }
+    await this.db.write(USERS_FILE, next)
+    return next[idx]
   }
 
   async setRole(userId: string, role: UserRole): Promise<User> {
@@ -120,10 +134,10 @@ export class UsersRepo {
         (ownerEmail && u.email.toLowerCase() === ownerEmail),
     )
     if (idx === -1) return
-    if (users[idx].role === 'admin') return
+    if (users[idx].role === 'owner') return
 
     const next = users.slice()
-    next[idx] = { ...next[idx], role: 'admin' }
+    next[idx] = { ...next[idx], role: 'owner' }
     await this.db.write(USERS_FILE, next)
   }
 

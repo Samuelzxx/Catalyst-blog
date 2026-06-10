@@ -9,7 +9,7 @@ import { requireAuth } from '../../middleware/auth.js'
 const router = Router()
 const usersRepo = new UsersRepo()
 
-function signToken(input: { userId: string; role: 'admin' | 'user' }): string {
+function signToken(input: { userId: string; role: 'owner' | 'admin' | 'user' }): string {
   const secret = process.env.JWT_SECRET
   if (!secret) {
     throw new Error('NO_SECRET')

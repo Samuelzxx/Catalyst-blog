@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'user'
+export type UserRole = 'owner' | 'admin' | 'user'
 
 export type User = {
   id: string
@@ -53,4 +53,14 @@ export type Comment = {
   downUserIds: string[]
   createdAt: string
   updatedAt: string
+}
+
+export type PrivateMessage = {
+  id: string
+  fromUserId: string | null
+  fromName: string
+  toUserId: string
+  content: string
+  createdAt: string
+  readAt: string | null
 }

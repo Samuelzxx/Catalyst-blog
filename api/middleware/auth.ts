@@ -71,12 +71,13 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
     return
   }
 
-  if (user.role !== 'admin') {
+  if (user.role !== 'admin' && user.role !== 'owner') {
     fail(res, 40301, '无管理员权限', 403)
     return
   }
 
   ;(req as any).userId = userId
+  ;(req as any).userRole = user.role
   next()
 }
 

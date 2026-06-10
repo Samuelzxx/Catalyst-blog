@@ -17,7 +17,6 @@ export default function RequireAdmin({ children }: { children: ReactNode }) {
   if (!hydrated) return null
   if (!token) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />
   if (!user) return null
-  if (user.role !== 'admin') return <Navigate to="/" replace />
+  if (user.role !== 'admin' && user.role !== 'owner') return <Navigate to="/" replace />
   return children
 }
-

@@ -193,7 +193,7 @@ export default function Post() {
   }
 
   const deleteComment = async (commentId: string) => {
-    if (!user || user.role !== 'admin') return
+    if (!user || (user.role !== 'admin' && user.role !== 'owner')) return
     await apiFetch(`/api/v1/admin/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' })
     const s = String(slug || '')
     await loadComments(s)
@@ -301,12 +301,13 @@ export default function Post() {
             >
               登录后评论
             </button>
-          ) : isMuted ? (
-            <div className="mt-3 rounded-lg border border-zinc-200 bg-white/60 px-3 py-2 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-200">
-              已被禁言至 {new Date(mutedUntilMs).toLocaleString()}
-            </div>
           ) : (
             <div className="mt-3 space-y-2">
+              {isMuted ? (
+                <div className="rounded-lg border border-zinc-200 bg-white/60 px-3 py-2 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-200">
+                  已被禁言至 {new Date(mutedUntilMs).toLocaleString()}，仍可浏览评论但无法发送
+                </div>
+              ) : null}
               <textarea
                 value={commentDraft}
                 onChange={e => setCommentDraft(e.target.value)}
@@ -316,7 +317,7 @@ export default function Post() {
               />
               <button
                 type="button"
-                disabled={commentPending || !commentDraft.trim()}
+                disabled={isMuted || commentPending || !commentDraft.trim()}
                 onClick={() => void submitComment(null)}
                 className="inline-flex h-10 items-center justify-center rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
               >
@@ -333,14 +334,19 @@ export default function Post() {
                 <div key={c.id} className="space-y-3 rounded-xl border border-zinc-200/60 bg-white/60 p-3 dark:border-zinc-800/60 dark:bg-zinc-950/20">
                   <CommentRow
                     item={c}
-                    canModerate={user?.role === 'admin'}
+                    canModerate={user?.role === 'admin' || user?.role === 'owner'}
                     onReact={reactComment}
                     onDelete={deleteComment}
                     onReply={() => setReplyOpen(prev => ({ ...prev, [c.id]: !prev[c.id] }))}
                   />
 
-                  {replyOpen[c.id] && user && !isMuted ? (
+                  {replyOpen[c.id] && user ? (
                     <div className="space-y-2 pl-6">
+                      {isMuted ? (
+                        <div className="rounded-lg border border-zinc-200 bg-white/60 px-3 py-2 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-200">
+                          已被禁言至 {new Date(mutedUntilMs).toLocaleString()}，无法回复
+                        </div>
+                      ) : null}
                       <textarea
                         value={replyDraft[c.id] || ''}
                         onChange={e => setReplyDraft(prev => ({ ...prev, [c.id]: e.target.value }))}
@@ -350,7 +356,7 @@ export default function Post() {
                       />
                       <button
                         type="button"
-                        disabled={commentPending || !(replyDraft[c.id] || '').trim()}
+                        disabled={isMuted || commentPending || !(replyDraft[c.id] || '').trim()}
                         onClick={() => void submitComment(c.id)}
                         className="inline-flex h-9 items-center justify-center rounded-lg bg-zinc-900 px-3 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
                       >
@@ -365,7 +371,7 @@ export default function Post() {
                         <CommentRow
                           key={r.id}
                           item={r}
-                          canModerate={user?.role === 'admin'}
+                          canModerate={user?.role === 'admin' || user?.role === 'owner'}
                           onReact={reactComment}
                           onDelete={deleteComment}
                         />

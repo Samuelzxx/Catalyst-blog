@@ -5,7 +5,14 @@ import { apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 
 type AuthResponse = {
-  user: { id: string; username: string; email: string; role: 'admin' | 'user'; emailVerified: boolean; mutedUntil: string | null }
+  user: {
+    id: string
+    username: string
+    email: string
+    role: 'owner' | 'admin' | 'user'
+    emailVerified: boolean
+    mutedUntil: string | null
+  }
   accessToken: string
 }
 

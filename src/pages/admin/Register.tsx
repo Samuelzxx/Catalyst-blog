@@ -5,7 +5,14 @@ import { apiFetch } from '@/lib/api'
 import { useAuthStore } from '@/stores/authStore'
 
 type AuthResponse = {
-  user: { id: string; username: string; email: string; role: 'admin' | 'user'; emailVerified: boolean; mutedUntil: string | null }
+  user: {
+    id: string
+    username: string
+    email: string
+    role: 'owner' | 'admin' | 'user'
+    emailVerified: boolean
+    mutedUntil: string | null
+  }
   accessToken: string
   emailSent?: boolean
   emailVerifyUrl?: string
@@ -21,6 +28,7 @@ export default function AdminRegister() {
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<{
@@ -65,6 +73,10 @@ export default function AdminRegister() {
   const submit = async () => {
     setError(null)
     setNotice(null)
+    if (password !== confirmPassword) {
+      setError('两次输入的密码不一致')
+      return
+    }
     setPending(true)
     try {
       const data = await apiFetch<AuthResponse>('/api/v1/auth/register', {
@@ -120,6 +132,16 @@ export default function AdminRegister() {
               if (e.key === 'Enter') void submit()
             }}
           />
+          <input
+            value={confirmPassword}
+            onChange={e => setConfirmPassword(e.target.value)}
+            type="password"
+            placeholder="确认密码"
+            className="h-11 w-full rounded-lg border border-zinc-200 bg-white px-3 text-sm outline-none transition focus:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950/40 dark:focus:border-zinc-600"
+            onKeyDown={e => {
+              if (e.key === 'Enter') void submit()
+            }}
+          />
 
           {notice ? (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-100">
@@ -169,7 +191,15 @@ export default function AdminRegister() {
 
           <button
             type="button"
-            disabled={pending || !!notice || !username.trim() || !email.trim() || password.length < 6}
+            disabled={
+              pending ||
+              !!notice ||
+              !username.trim() ||
+              !email.trim() ||
+              password.length < 6 ||
+              confirmPassword.length < 6 ||
+              password !== confirmPassword
+            }
             onClick={() => void submit()}
             className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-zinc-900 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
           >

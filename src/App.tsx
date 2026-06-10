@@ -5,6 +5,7 @@ import Home from '@/pages/Home'
 import Post from '@/pages/Post'
 import Agent from '@/pages/Agent'
 import About from '@/pages/About'
+import Messages from '@/pages/Messages'
 import VerifyEmail from '@/pages/VerifyEmail'
 import AdminLogin from '@/pages/admin/Login'
 import AdminRegister from '@/pages/admin/Register'
@@ -33,6 +34,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/post/:slug" element={<Post />} />
           <Route path="/agent" element={<Agent />} />
+          <Route path="/messages" element={<Messages />} />
           <Route path="/about" element={<About />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/admin/login" element={<AdminLogin />} />

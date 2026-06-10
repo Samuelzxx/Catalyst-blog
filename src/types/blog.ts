@@ -31,3 +31,13 @@ export type AdminPost = {
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
 
+export type PrivateMessage = {
+  id: string
+  fromUserId: string | null
+  fromName: string
+  toUserId: string
+  toName?: string
+  content: string
+  createdAt: string
+  readAt: string | null
+}

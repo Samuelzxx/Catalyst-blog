@@ -25,6 +25,7 @@ export default function SiteShell({ children }: Props) {
             <nav className="hidden items-center gap-4 text-sm md:flex">
               <TopNavLink to="/">文章</TopNavLink>
               <TopNavLink to="/agent">Agent</TopNavLink>
+              {user ? <TopNavLink to="/messages">私信</TopNavLink> : null}
               <TopNavLink to="/about">关于</TopNavLink>
             </nav>
           </div>
@@ -41,7 +42,7 @@ export default function SiteShell({ children }: Props) {
 
             {user ? (
               <>
-                {user.role === 'admin' ? (
+                {user.role === 'admin' || user.role === 'owner' ? (
                   <>
                     <Link
                       to="/admin/posts"
@@ -57,6 +58,18 @@ export default function SiteShell({ children }: Props) {
                     </Link>
                   </>
                 ) : null}
+                <span
+                  className={cn(
+                    'hidden rounded-full px-2 py-1 text-xs md:inline-flex',
+                    user.role === 'owner'
+                      ? 'bg-amber-200 text-amber-900 dark:bg-amber-400/20 dark:text-amber-200'
+                      : user.role === 'admin'
+                        ? 'bg-zinc-900 text-white dark:bg-zinc-50 dark:text-zinc-950'
+                        : 'border border-zinc-200/70 bg-white/70 text-zinc-600 dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-300',
+                  )}
+                >
+                  {user.role === 'owner' ? '站长' : user.role === 'admin' ? '管理员' : '用户'}
+                </span>
                 <button
                   type="button"
                   onClick={async () => {

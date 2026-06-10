@@ -9,13 +9,38 @@ async function ensureDir(dir: string): Promise<void> {
   await fs.mkdir(dir, { recursive: true })
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
 async function readJsonFile<T extends JsonValue>(filePath: string, fallback: T): Promise<T> {
-  try {
-    const raw = await fs.readFile(filePath, 'utf-8')
-    return JSON.parse(raw) as T
-  } catch {
-    return fallback
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const raw = await fs.readFile(filePath, 'utf-8')
+      return JSON.parse(raw) as T
+    } catch (error) {
+      const code = typeof error === 'object' && error && 'code' in error ? String((error as { code?: string }).code) : ''
+
+      if (code === 'ENOENT') {
+        if (attempt < 2) {
+          await sleep(20)
+          continue
+        }
+        return fallback
+      }
+
+      if (code === 'EBUSY' || code === 'EPERM' || error instanceof SyntaxError) {
+        if (attempt < 2) {
+          await sleep(20)
+          continue
+        }
+      }
+
+      throw error
+    }
   }
+
+  return fallback
 }
 
 async function writeJsonFile<T extends JsonValue>(filePath: string, data: T): Promise<void> {
@@ -40,7 +65,7 @@ export class JsonDb {
   }
 
   read<T extends JsonValue>(fileName: string, fallback: T): Promise<T> {
-    return readJsonFile(this.path(fileName), fallback)
+    return writeChain.then(() => readJsonFile(this.path(fileName), fallback))
   }
 
   write<T extends JsonValue>(fileName: string, data: T): Promise<void> {
@@ -48,4 +73,3 @@ export class JsonDb {
     return writeChain
   }
 }
-
