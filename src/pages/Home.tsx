@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, ArrowUpRight, CalendarCheck, Pencil, FilePlus2 } from 'lucide-react'
+import { Search, ArrowUpRight, CalendarCheck, Pencil, FilePlus2, Gamepad2, Bot, Zap } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import type { PostListItem } from '@/types/blog'
 import { cn } from '@/lib/utils'
@@ -399,6 +399,70 @@ export default function Home() {
               loading="lazy"
             />
           </div>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 rounded-full border border-zinc-200/70 bg-white/70 px-3 py-1 text-xs text-zinc-600 dark:border-zinc-800/70 dark:bg-zinc-900/40 dark:text-zinc-300">
+              <Gamepad2 className="h-3.5 w-3.5" />
+              站内小游戏
+            </div>
+            <h2 className="text-2xl font-semibold tracking-tight">想放松一下？</h2>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">现在已经接入井字棋和小恐龙 Jump，可以直接在站内游玩。</p>
+          </div>
+          <Link
+            to="/games"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-zinc-200/70 bg-white/70 px-4 text-sm text-zinc-700 transition hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:hover:bg-zinc-950/50"
+          >
+            <Gamepad2 className="h-4 w-4" />
+            进入小游戏
+          </Link>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Link
+            to="/games#tic-tac-toe"
+            className="group relative overflow-hidden rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-900/40"
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(244,63,94,0.16),transparent_35%),linear-gradient(135deg,rgba(255,255,255,0.55),rgba(244,244,245,0.28))] dark:bg-[radial-gradient(circle_at_top_right,rgba(244,63,94,0.18),transparent_35%),linear-gradient(135deg,rgba(39,39,42,0.6),rgba(9,9,11,0.28))]" />
+            <div className="absolute -right-2 top-2 text-8xl font-black text-rose-400/15">XO</div>
+            <div className="relative flex min-h-[180px] flex-col justify-between">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-rose-200/70 bg-rose-50/80 px-3 py-1 text-xs text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-200">
+                <Bot className="h-3.5 w-3.5" />
+                新增人机模式
+              </div>
+              <div className="space-y-2">
+                <div className="text-2xl font-semibold">井字棋</div>
+                <p className="max-w-sm text-sm leading-6 text-zinc-600 dark:text-zinc-300">
+                  可以双人对战，也可以直接和 AI 下几局。
+                </p>
+              </div>
+            </div>
+          </Link>
+
+          <Link
+            to="/games#dino-jump"
+            className="group relative overflow-hidden rounded-3xl border border-zinc-200/70 bg-white/80 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-900/40"
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_35%),linear-gradient(135deg,rgba(255,255,255,0.55),rgba(244,244,245,0.28))] dark:bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.18),transparent_35%),linear-gradient(135deg,rgba(39,39,42,0.6),rgba(9,9,11,0.28))]" />
+            <div className="absolute bottom-6 left-6 h-9 w-9 rounded-xl bg-emerald-500/70" />
+            <div className="absolute bottom-6 right-10 h-14 w-4 rounded-t-lg bg-emerald-400/60" />
+            <div className="absolute inset-x-6 bottom-6 border-t border-dashed border-emerald-500/25" />
+            <div className="relative flex min-h-[180px] flex-col justify-between">
+              <div className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200/70 bg-emerald-50/80 px-3 py-1 text-xs text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <Zap className="h-3.5 w-3.5" />
+                新增暂停和音效
+              </div>
+              <div className="space-y-2">
+                <div className="text-2xl font-semibold">小恐龙 Jump</div>
+                <p className="max-w-sm text-sm leading-6 text-zinc-600 dark:text-zinc-300">
+                  现在支持暂停、触控按钮和音效，手机上玩也更顺手。
+                </p>
+              </div>
+            </div>
+          </Link>
         </div>
       </section>
 

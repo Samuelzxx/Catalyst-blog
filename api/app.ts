@@ -9,6 +9,7 @@ import express, {
 import cors from 'cors'
 import dotenv from 'dotenv'
 import cookieParser from 'cookie-parser'
+import path from 'path'
 import v1Routes from './routes/v1/index.js'
 import { ok, fail } from './lib/apiResponse.js'
 import { UsersRepo } from './repositories/usersRepo.js'
@@ -30,6 +31,7 @@ app.use(
 app.use(cookieParser())
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
+app.use('/uploads', express.static(path.join(process.cwd(), 'data', 'uploads')))
 
 /**
  * API Routes

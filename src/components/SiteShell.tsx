@@ -48,6 +48,7 @@ export default function SiteShell({ children }: Props) {
             <nav className="hidden items-center gap-4 text-sm md:flex">
               <TopNavLink to="/">文章</TopNavLink>
               <TopNavLink to="/agent">Agent</TopNavLink>
+              <TopNavLink to="/games">小游戏</TopNavLink>
               {user ? <TopNavLink to="/messages">私信</TopNavLink> : null}
               <TopNavLink to="/about">关于我</TopNavLink>
             </nav>
@@ -154,6 +155,7 @@ export default function SiteShell({ children }: Props) {
         <nav className="mt-6 flex flex-col gap-2 text-sm">
           <MobileNavLink to="/">文章</MobileNavLink>
           <MobileNavLink to="/agent">Agent</MobileNavLink>
+          <MobileNavLink to="/games">小游戏</MobileNavLink>
           {user ? <MobileNavLink to="/messages">私信</MobileNavLink> : null}
           <MobileNavLink to="/about">关于我</MobileNavLink>
           {user && (user.role === 'admin' || user.role === 'owner') ? (

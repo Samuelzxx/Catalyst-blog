@@ -69,6 +69,7 @@ export type AboutContent = {
   displayName: string
   bio: string
   tags: string[]
+  imageUrl: string
   githubUrl: string
   websiteUrl: string
   updatedAt: string
