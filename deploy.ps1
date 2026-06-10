@@ -1,6 +1,4 @@
-$ErrorActionPreference = 'Stop'
-
-param(
+﻿param(
   [string]$ProjectDir = 'C:\apps\catalyst-blog',
   [string]$ServiceName = 'catalyst-blog-api',
   [int]$Port = 3003,
@@ -8,10 +6,13 @@ param(
   [switch]$Backup
 )
 
+$ErrorActionPreference = 'Stop'
+
 function Exec([string]$cmd) {
   Write-Host ""
   Write-Host "> $cmd"
-  & powershell -NoProfile -ExecutionPolicy Bypass -Command $cmd
+  $global:LASTEXITCODE = 0
+  Invoke-Expression $cmd
   if ($LASTEXITCODE -ne 0) { throw "Command failed: $cmd" }
 }
 
@@ -61,7 +62,7 @@ if (!(Test-Path "$ProjectDir\dist\web.config")) {
 Write-Host ""
 Write-Host "> Health checks"
 Exec "curl.exe http://127.0.0.1:$Port/api/v1/posts"
-Exec "curl.exe $Domain/api/v1/posts"
+Exec "curl.exe $($Domain.TrimEnd('/'))/api/v1/posts"
 
 Write-Host ""
 Write-Host "Done."
