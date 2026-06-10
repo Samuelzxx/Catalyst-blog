@@ -64,3 +64,12 @@ export type PrivateMessage = {
   createdAt: string
   readAt: string | null
 }
+
+export type AboutContent = {
+  displayName: string
+  bio: string
+  tags: string[]
+  githubUrl: string
+  websiteUrl: string
+  updatedAt: string
+}
