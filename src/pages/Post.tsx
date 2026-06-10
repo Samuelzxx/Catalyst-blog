@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, ThumbsUp, ThumbsDown, HelpCircle, Bookmark, MessageCircle, Reply, Trash2 } from 'lucide-react'
+import { ChevronLeft, ThumbsUp, ThumbsDown, HelpCircle, Bookmark, MessageCircle, Reply, Trash2, Pencil } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import type { PostDetail } from '@/types/blog'
 import MarkdownView from '@/components/MarkdownView'
@@ -96,6 +96,7 @@ export default function Post() {
 
   const mutedUntilMs = user?.mutedUntil ? Date.parse(user.mutedUntil) : 0
   const isMuted = Boolean(mutedUntilMs && mutedUntilMs > Date.now())
+  const canDirectEdit = user?.role === 'owner'
 
   if (loading) {
     return <div className="h-64 animate-pulse rounded-2xl border border-zinc-200/70 bg-white/60 dark:border-zinc-800/70 dark:bg-zinc-900/30" />
@@ -221,9 +222,20 @@ export default function Post() {
         </Link>
 
         <header className="space-y-3">
-          <h1 className="font-['Fraunces'] text-3xl font-semibold leading-tight tracking-tight md:text-4xl">
-            {data.title}
-          </h1>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h1 className="font-['Fraunces'] text-3xl font-semibold leading-tight tracking-tight md:text-4xl">
+              {data.title}
+            </h1>
+            {canDirectEdit ? (
+              <Link
+                to={`/admin/editor/${data.id}`}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-zinc-200/70 bg-white/70 px-3 text-sm text-zinc-700 transition hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:hover:bg-zinc-950/50"
+              >
+                <Pencil className="h-4 w-4" />
+                编辑本文
+              </Link>
+            ) : null}
+          </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <span>{data.publishedAt ? new Date(data.publishedAt).toLocaleString() : '草稿'}</span>
             <span>·</span>

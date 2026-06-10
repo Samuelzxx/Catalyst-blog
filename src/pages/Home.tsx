@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, ArrowUpRight, CalendarCheck } from 'lucide-react'
+import { Search, ArrowUpRight, CalendarCheck, Pencil, FilePlus2 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import type { PostListItem } from '@/types/blog'
 import { cn } from '@/lib/utils'
@@ -120,6 +120,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const user = useAuthStore(s => s.user)
+  const canDirectEdit = user?.role === 'owner'
   const [checkIn, setCheckIn] = useState<{
     checkedInToday: boolean
     streak: number
@@ -261,6 +262,24 @@ export default function Home() {
         <p className="max-w-2xl text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
           这里会记录技术、项目与一些不那么确定的想法。文章以 Markdown 写作，支持站内 Agent 对话辅助总结、解释与延伸阅读。
         </p>
+        {canDirectEdit ? (
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/admin/editor"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-zinc-900 px-4 text-sm font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-950 dark:hover:bg-zinc-200"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              新建文章
+            </Link>
+            <Link
+              to="/admin/posts"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-zinc-200/70 bg-white/70 px-4 text-sm text-zinc-700 transition hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:hover:bg-zinc-950/50"
+            >
+              <Pencil className="h-4 w-4" />
+              管理内容
+            </Link>
+          </div>
+        ) : null}
       </section>
 
       <section className="grid gap-6 md:grid-cols-2 md:items-start">
@@ -423,19 +442,21 @@ export default function Home() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {items.map(p => (
-              <Link
+              <div
                 key={p.id}
-                to={`/post/${p.slug}`}
                 className="group relative overflow-hidden rounded-2xl border border-zinc-200/70 bg-white/70 p-5 shadow-sm transition hover:-translate-y-0.5 hover:bg-white hover:shadow-md dark:border-zinc-800/70 dark:bg-zinc-900/40 dark:hover:bg-zinc-900"
               >
                 <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-2">
+                  <Link to={`/post/${p.slug}`} className="min-w-0 flex-1 space-y-2">
                     <div className="text-lg font-semibold leading-snug">{p.title}</div>
                     <div className="text-sm text-zinc-600 dark:text-zinc-300">{p.excerpt}</div>
-                  </div>
-                  <div className="mt-1 flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white/70 text-zinc-700 transition group-hover:border-zinc-300 group-hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:group-hover:border-zinc-700 dark:group-hover:bg-zinc-950/40">
+                  </Link>
+                  <Link
+                    to={`/post/${p.slug}`}
+                    className="mt-1 flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-200/70 bg-white/70 text-zinc-700 transition group-hover:border-zinc-300 group-hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:group-hover:border-zinc-700 dark:group-hover:bg-zinc-950/40"
+                  >
                     <ArrowUpRight className="h-4 w-4" />
-                  </div>
+                  </Link>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
@@ -449,7 +470,18 @@ export default function Home() {
                     </>
                   ) : null}
                 </div>
-              </Link>
+                {canDirectEdit ? (
+                  <div className="mt-4 flex justify-end">
+                    <Link
+                      to={`/admin/editor/${p.id}`}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-zinc-200/70 bg-white/70 px-3 text-xs text-zinc-700 transition hover:bg-white dark:border-zinc-800/70 dark:bg-zinc-950/30 dark:text-zinc-200 dark:hover:bg-zinc-950/50"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      编辑本文
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
             ))}
           </div>
         )}

@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$ProjectDir = 'C:\apps\catalyst-blog',
   [string]$ServiceName = 'catalyst-blog-api',
   [int]$Port = 3003,

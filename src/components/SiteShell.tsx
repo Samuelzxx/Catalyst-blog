@@ -26,7 +26,7 @@ export default function SiteShell({ children }: Props) {
               <TopNavLink to="/">文章</TopNavLink>
               <TopNavLink to="/agent">Agent</TopNavLink>
               {user ? <TopNavLink to="/messages">私信</TopNavLink> : null}
-              <TopNavLink to="/about">关于</TopNavLink>
+              <TopNavLink to="/about">关于我</TopNavLink>
             </nav>
           </div>
 
