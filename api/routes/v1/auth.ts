@@ -217,7 +217,11 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
 router.post('/resend-verify-email', async (req: Request, res: Response): Promise<void> => {
   const authUserId = getUserId(req) ?? undefined
   const account = typeof req.body?.account === 'string' ? req.body.account : ''
-  const user = authUserId ? await usersRepo.getById(authUserId) : await usersRepo.getByAccount(account)
+  const user = account.trim()
+    ? await usersRepo.getByAccount(account)
+    : authUserId
+      ? await usersRepo.getById(authUserId)
+      : null
   if (!user) {
     fail(res, 40401, '用户不存在', 404)
     return
