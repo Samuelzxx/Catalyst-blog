@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FBF7F0" />
+  <meta name="description" content="给小萱姐姐的一封告白信 · 秋天里的一天，我和命运邂逅了" />
+  <meta property="og:title" content="致 小萱姐姐 👑" />
+  <meta property="og:description" content="20%的快乐来自事情本身，80%的快乐来自于你。" />
+  <meta property="og:url" content="https://catalyst-blog.top/love-shineX/" />
+  <meta property="og:image" content="https://catalyst-blog.top/love-shineX/images/img_005.jpg" />
+  <meta property="og:type" content="website" />
+  <title>致 小萱姐姐 👑</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FBF7F0'/%3E%3Cpath d='M32 50s-17-10.5-17-22.5C15 20.5 20.4 16 26.2 16c3.4 0 5.8 1.9 5.8 4.4 0-2.5 2.4-4.4 5.8-4.4 5.8 0 11.2 4.5 11.2 11.5C49 39.5 32 50 32 50z' fill='%23C95B48'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="locked">
+  <!-- 轻盈飘落的银杏与光点画布 -->
+  <canvas id="ambient-canvas" aria-hidden="true"></canvas>
+  <!-- 告白成功庆祝彩带/爱心画布 -->
+  <canvas id="celebration-canvas" aria-hidden="true"></canvas>
+
+  <!-- 顶部阅读进度条 -->
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+
+  <!-- 顶部浮动控件：章节提示 + 轻音乐开关 -->
+  <header class="top-bar" id="top-bar">
+    <div class="chapter-pill" id="chapter-pill">致 小萱姐姐 👑</div>
+    <button class="music-btn" id="music-btn" type="button" aria-label="切换背景音乐" title="轻音乐开关">
+      <span class="music-bars" aria-hidden="true">
+        <i></i><i></i><i></i>
+      </span>
+      <span class="music-label">旋律</span>
+    </button>
+  </header>
+
+  <!-- 开场 NFC 拆信仪式 -->
+  <section class="envelope-gate" id="envelope-gate" aria-label="开启告白信">
+    <div class="envelope-card">
+      <div class="nfc-badge">
+        <span class="nfc-dot"></span>
+        <span>NFC 专属记忆 · 仅对你开启</span>
+      </div>
+
+      <div class="letter-envelope">
+        <div class="envelope-flap"></div>
+        <div class="envelope-body">
+          <p class="envelope-to">TO</p>
+          <h1 class="envelope-name">小萱姐姐 <span class="crown" aria-hidden="true">👑</span></h1>
+          <p class="envelope-subtitle">秋天里的一天，我和“命运”邂逅了</p>
+          <div class="envelope-divider">
+            <span></span><i>✦</i><span></span>
+          </div>
+          <p class="envelope-meta">2026.09.18 — 2026.12.13</p>
+        </div>
+
+        <button class="wax-seal" id="open-letter-btn" type="button" aria-label="轻触拆信">
+          <span class="wax-ring"></span>
+          <span class="wax-heart">♥</span>
+          <span class="wax-text">拆信</span>
+        </button>
+      </div>
+
+      <p class="open-hint">轻触火漆印章，打开我们的故事</p>
+    </div>
+  </section>
+
+  <!-- 主内容：故事信笺 -->
+  <main class="story-container" id="story-container">
+    <!-- 序章 -->
+    <section class="story-section" data-chapter="序 · 故事的开头">
+      <div class="section-tag reveal">PROLOGUE · 序</div>
+      <div class="prose reveal">
+        <p class="lead">让我想想……故事要从哪里开始呢？</p>
+        <p>我之前给我们的故事想了一个开头——</p>
+        <blockquote class="poetic-quote muted-quote">
+          “就像两个落入水中的人，紧紧相拥”
+        </blockquote>
+        <p>忧伤而富有诗意，但是</p>
+        <p>高中的老师教过，开头会为全文定调</p>
+        <p class="highlight-line">我不希望我们的故事的底色是忧伤的</p>
+        <p>所以，让我们把开头再往前推一推吧——</p>
+      </div>
+    </section>
+
+    <!-- 第一章：九月 · 命运邂逅 -->
+    <section class="story-section" data-chapter="九月 · 命运邂逅">
+      <div class="timeline-marker reveal">
+        <span class="timeline-date">2026.09.18</span>
+        <span class="timeline-title">最初的相遇</span>
+      </div>
+
+      <figure class="memory-card chat-frame reveal" data-zoom="images/img_001.jpg" data-caption="2026.09.18 晚上 8:45 · 故事的真正起点">
+        <div class="chat-frame-header">
+          <span class="chat-dot"></span>
+          <span class="chat-title">9月18日 晚上8:45</span>
+          <span class="zoom-hint">点击放大</span>
+        </div>
+        <img src="images/img_001.jpg" alt="9月18日晚上8:45初次联系的聊天记录" loading="eager" />
+      </figure>
+
+      <div class="prose reveal">
+        <p class="aside-note">（诶嘿我就要放这段话</p>
+        <div class="anime-quote-card">
+          <p class="jp-quote">ある春の日、俺は“運命”と出逢った……</p>
+          <p class="quote-explain">这是我特别喜欢的一部番剧<br />《路人女主的养成方法》的开头</p>
+          <p class="quote-explain">翻译成我们的版本就是</p>
+          <p class="cn-quote">秋天里的一天，我和“命运”邂逅了……</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 第二章：十月 · 悄然生根 -->
+    <section class="story-section" data-chapter="十月 · 悄然生根">
+      <div class="timeline-marker reveal">
+        <span class="timeline-date">2026.10.02</span>
+        <span class="timeline-title">第一次面基</span>
+      </div>
+
+      <figure class="memory-card chat-frame reveal" data-zoom="images/img_002.jpg" data-caption="北一-306 · 太好了是面基！">
+        <div class="chat-frame-header">
+          <span class="chat-dot"></span>
+          <span class="chat-title">北一-306 · 10.2 &amp; 10.3</span>
+          <span class="zoom-hint">点击放大</span>
+        </div>
+        <img src="images/img_002.jpg" alt="国庆约在北一-306面基的聊天记录" loading="lazy" />
+      </figure>
+
+      <div class="prose reveal">
+        <p>国庆是我们的第一次面基</p>
+        <p>你穿着一条<span class="ink-green">绿色的格裙</span></p>
+        <p>淑女一样坐在电脑前面</p>
+        <p class="highlight-line">于是，一颗种子在我心里悄然生根</p>
+        <p class="aside-note">（好吧我摊牌了我就是颜控</p>
+      </div>
+
+      <div class="prose reveal">
+        <p>在与你相处的过程中</p>
+        <p>我发现你是一个认真负责又有能力的人</p>
+        <p>那是一次非常愉快的项目经历</p>
+        <p class="strong-line">“真可惜呀，”我如是说</p>
+        <p>那颗种子正在等待一个时机发芽</p>
+      </div>
+    </section>
+
+    <!-- 第三章：十二月 · 新的篇章 -->
+    <section class="story-section" data-chapter="十二月 · 新的篇章">
+      <div class="timeline-marker reveal">
+        <span class="timeline-date">2026.12</span>
+        <span class="timeline-title">有心人，天不负</span>
+      </div>
+
+      <div class="prose reveal">
+        <p>有心人，天不负</p>
+        <p>终于，在十二月的开始</p>
+        <p>我等到了一个机会</p>
+        <p>从酒吧回去的路上</p>
+        <p>我发现我们的恋爱理念与模式竟是如此相似</p>
+        <p>喜好与生活方式又是如此不尽相同</p>
+        <p>于是</p>
+        <p class="strong-line">就像两个落入水中的人（？），紧紧相拥</p>
+        <p>以此为引子，写下新的篇章</p>
+      </div>
+
+      <figure class="memory-card chat-frame reveal" data-zoom="images/img_003.jpg" data-caption="2026.12.03 · 姜太公钓鱼，愿者上钩">
+        <div class="chat-frame-header">
+          <span class="chat-dot"></span>
+          <span class="chat-title">12月3日 朋友圈</span>
+          <span class="zoom-hint">点击放大</span>
+        </div>
+        <img src="images/img_003.jpg" alt="12月3日约赏秋的朋友圈截图" loading="lazy" />
+      </figure>
+
+      <div class="prose reveal">
+        <p>本着“姜太公钓鱼——愿者上钩”的精神</p>
+        <p class="highlight-line">我们开始了第一次约会</p>
+      </div>
+    </section>
+
+    <!-- 第四章：九溪与圣诞树 -->
+    <section class="story-section theme-christmas" data-chapter="九溪与圣诞树">
+      <div class="timeline-marker reveal">
+        <span class="timeline-date">FIRST DATE</span>
+        <span class="timeline-title">九溪与嘉里中心</span>
+      </div>
+
+      <figure class="memory-card polaroid tilt-left reveal" data-zoom="images/img_004.jpg" data-caption="九溪的蓝天、阳光与茶园">
+        <div class="tape" aria-hidden="true"></div>
+        <img src="images/img_004.jpg" alt="九溪茶园阳光下的背影" loading="lazy" />
+        <figcaption>九溪 · 蓝天、暖阳与你</figcaption>
+      </figure>
+
+      <div class="prose reveal">
+        <p>在九溪的石桥上</p>
+        <p>我们互相握住了对方的手</p>
+        <p>虽然只是短短一瞬</p>
+        <p class="highlight-line">但我已无法忘却你的温度</p>
+        <p>那天晚上，在嘉里中心的圣诞树下</p>
+        <p class="strong-line">我下定决心，今年的圣诞节一定要陪在你身边</p>
+      </div>
+
+      <figure class="memory-card polaroid tilt-right glow-gold reveal" data-zoom="images/img_005.jpg" data-caption="嘉里中心的圣诞树下 · 今年的圣诞节，想陪在你身边">
+        <div class="tape" aria-hidden="true"></div>
+        <img src="images/img_005.jpg" alt="嘉里中心圣诞树下的合照" loading="lazy" />
+        <figcaption>嘉里中心 · 圣诞树下的约定 ✨</figcaption>
+      </figure>
+    </section>
+
+    <!-- 第五章：形影不离的日常 -->
+    <section class="story-section" data-chapter="80%的快乐来自于你">
+      <div class="timeline-marker reveal">
+        <span class="timeline-date">EVERYDAY</span>
+        <span class="timeline-title">形影不离的日子</span>
+      </div>
+
+      <div class="prose reveal">
+        <p>不过，幸福就是如此突然</p>
+        <p>如同做梦一般</p>
+        <p>我们在启真湖畔的长椅上十指相扣</p>
+        <p>开启了形影不离的生活</p>
+        <p>一起吃饭，一起上课</p>
+        <p>我喜欢你坐在小龟的后座环抱着我</p>
+        <p>也喜欢坐在你的后面环抱着你</p>
+        <p>喜欢和你一起撸猫打游戏</p>
+      </div>
+
+      <figure class="memory-card polaroid tilt-left reveal" data-zoom="images/img_006.jpg" data-caption="和你一起的快乐日常">
+        <div class="tape" aria-hidden="true"></div>
+        <img src="images/img_006.jpg" alt="两人的可爱合照" loading="lazy" />
+        <figcaption>和你在一起，每天都像做梦一样</figcaption>
+      </figure>
+
+      <div class="prose reveal">
+        <p>看《正相反的你和我》</p>
+        <p>喜欢白山的冰沙</p>
+      </div>
+
+      <figure class="memory-card polaroid tilt-right reveal" data-zoom="images/img_007.jpg" data-caption="白山 · 十二月限定一号">
+        <div class="tape" aria-hidden="true"></div>
+        <img src="images/img_007.jpg" alt="白山十二月限定一号冰沙" loading="lazy" />
+        <figcaption>白山 · 十二月限定一号 🍧</figcaption>
+      </figure>
+
+      <div class="prose reveal">
+        <div class="food-memories">
+          <p>热腾腾的爆炒浇头面</p>
+          <p>香气扑鼻的熊野拉面</p>
+          <p>柳州螺蛳粉配豆花</p>
+          <p>还有三更半夜的炒饭和奶茶</p>
+          <p>以及那最初的第二杯半价的西瓜冰</p>
+        </div>
+
+        <p>而这一切就像你说的</p>
+
+        <!-- 20% / 80% 快乐比例条 -->
+        <div class="happiness-card" id="happiness-card">
+          <div class="happiness-lines">
+            <p><span>20%</span>的快乐来自事情本身</p>
+            <p class="eighty"><span>80%</span>的快乐来自于你</p>
+          </div>
+          <div class="happiness-bar" aria-hidden="true">
+            <div class="bar-20">20%</div>
+            <div class="bar-80">80% · 来自于你 ♥</div>
+          </div>
+        </div>
+
+        <p>我想和你一起</p>
+        <p>画更多的饼</p>
+        <p>做更多的事</p>
+      </div>
+    </section>
+
+    <!-- 第六章：纯爱宣言 -->
+    <section class="story-section" data-chapter="那就是纯爱">
+      <div class="prose reveal">
+        <p>最后，用《正相反的你和我》来作为结尾吧</p>
+      </div>
+
+      <div class="pure-love-box reveal">
+        <p>跟有没有污点和是不是初恋都无关</p>
+        <p>过去什么都没有才叫「纯」这不是很怪吗</p>
+        <p>就算我曾经抱过一百个人</p>
+        <p>只要在现在 产生了真诚对待眼前这个人的想法</p>
+        <p class="pure-love-punch">那不就是纯爱吗</p>
+      </div>
+
+      <figure class="memory-card cinema-frame reveal" data-zoom="images/img_008.jpg" data-caption="《正相反的你和我》 · 那不就是纯爱吗">
+        <img src="images/img_008.jpg" alt="正相反的你和我：那不就是纯爱吗" loading="lazy" />
+      </figure>
+    </section>
+
+    <!-- 终章：告白仪式 -->
+    <section class="story-section finale-section" id="finale-section" data-chapter="最重要的决定 ♥">
+      <div class="finale-card reveal" id="confession-card">
+        <div class="finale-ornament" aria-hidden="true">✦ ♥ ✦</div>
+        <p class="finale-love">最喜欢你了</p>
+        <p class="finale-name">小萱姐姐 👑~</p>
+        <p class="finale-so">所以——</p>
+        <h2 class="finale-question">你愿意成为我的女朋友吗</h2>
+
+        <div class="decision-actions" id="decision-actions">
+          <button class="btn-yes" id="btn-yes" type="button">
+            <span>我愿意 ♥</span>
+          </button>
+          <button class="btn-think" id="btn-think" type="button">
+            再想想看…
+          </button>
+        </div>
+        <p class="playful-reply" id="playful-reply" aria-live="polite"></p>
+      </div>
+
+      <!-- 答应后的纪念卡片 -->
+      <div class="certificate-card hidden" id="certificate-card" aria-live="polite">
+        <div class="cert-ribbon">OFFICIAL · 恋爱仪式纪念</div>
+        <div class="cert-hearts" aria-hidden="true">♥ 👑 ♥</div>
+        <h3 class="cert-title">我们正式在一起啦！</h3>
+        <p class="cert-names">Catalyst <span class="amp">&amp;</span> 小萱姐姐</p>
+        <div class="cert-date-box">
+          <span class="cert-date-label">告白确认时刻</span>
+          <strong class="cert-date" id="cert-date">2026年12月13日</strong>
+        </div>
+        <p class="cert-note">
+          20%的快乐来自事情本身，80%的快乐来自于你。<br />
+          今年的圣诞节，和以后的每一个秋冬春夏，<br />
+          都要一起画更多的饼、做更多的事。
+        </p>
+        <div class="cert-footer">
+          <button class="btn-replay" id="btn-replay" type="button">再重温一遍我们的故事</button>
+          <span class="save-tip">✨ 可以截图保存这张纪念卡哦</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>Made with ♥ for 小萱姐姐</p>
+    </footer>
+  </main>
+
+  <!-- 图片放大灯箱 -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="关闭预览">×</button>
+    <img class="lightbox-img" id="lightbox-img" src="" alt="" />
+    <p class="lightbox-caption" id="lightbox-caption"></p>
+  </div>
+
+  <!-- 可选：如果你之后想替换成自己喜欢的 MP3，把文件放进 confession-site/bgm.mp3 并取消下方注释即可 -->
+  <!-- <audio id="custom-bgm" src="bgm.mp3" loop preload="none"></audio> -->
+
+  <script src="script.js"></script>
+</body>
+</html>
